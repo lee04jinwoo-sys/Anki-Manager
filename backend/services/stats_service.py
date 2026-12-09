@@ -140,11 +140,66 @@ def heatmap(daily: dict[str, dict[str, float]], today: dt.date, days: int = 365)
     return out
 
 
+def deck_growth_history(
+    vocab_card_ids: Iterable[int],
+    sentence_card_ids: Iterable[int],
+    rollover_hour: int,
+    today: dt.date,
+) -> list[dict[str, Any]]:
+    """카드 생성 시각(cid = Unix ms) 기준으로 Vocabulary/Sentence 월별 누적 카드 수를 집계한다."""
+    today_ym = (today.year, today.month)
+    vocab_by_month: dict[tuple[int, int], int] = defaultdict(int)
+    sent_by_month: dict[tuple[int, int], int] = defaultdict(int)
+
+    def _tally(cids: Iterable[int], bucket: dict[tuple[int, int], int]) -> None:
+        for cid in cids:
+            if not isinstance(cid, int) or cid <= 0:
+                continue
+            d = dt.date.fromisoformat(day_key(cid, rollover_hour))
+            ym = (d.year, d.month)
+            if ym > today_ym:
+                ym = today_ym
+            bucket[ym] += 1
+
+    _tally(vocab_card_ids, vocab_by_month)
+    _tally(sentence_card_ids, sent_by_month)
+
+    all_months = set(vocab_by_month) | set(sent_by_month)
+    if not all_months:
+        return []
+
+    y, m = min(all_months)
+    out: list[dict[str, Any]] = []
+    cum_v = 0
+    cum_s = 0
+    while (y, m) <= today_ym:
+        add_v = vocab_by_month.get((y, m), 0)
+        add_s = sent_by_month.get((y, m), 0)
+        cum_v += add_v
+        cum_s += add_s
+        out.append({
+            "month": f"{y:04d}-{m:02d}",
+            "vocabulary": cum_v,
+            "sentence": cum_s,
+            "vocabulary_added": add_v,
+            "sentence_added": add_s,
+        })
+        if m == 12:
+            y, m = y + 1, 1
+        else:
+            m += 1
+    return out
+
+
 # ---- Anki access -------------------------------------------------------
-def _multi_count(queries: list[str], action: str = "findCards") -> list[int]:
+def _multi_find(queries: list[str], action: str = "findCards") -> list[list[int]]:
     actions = [{"action": action, "version": 6, "params": {"query": q}} for q in queries]
     res = AnkiConnector.invoke("multi", actions=actions) or []
-    return [len(r.get("result") or []) if isinstance(r, dict) else len(r or []) for r in res]
+    return [list(r.get("result") or []) if isinstance(r, dict) else list(r or []) for r in res]
+
+
+def _multi_count(queries: list[str], action: str = "findCards") -> list[int]:
+    return [len(ids) for ids in _multi_find(queries, action=action)]
 
 
 def get_overview(now: float | None = None, lang: str = "en") -> dict[str, Any]:
@@ -200,6 +255,15 @@ def get_overview(now: float | None = None, lang: str = "en") -> dict[str, Any]:
     # 만성 오답은 노트(단어) 단위로 센다 (findNotes는 조건에 맞는 카드가 있는 노트를 돌려준다)
     leech_notes = _multi_count([f'deck:"{deck}" {LEECH_QUERY}' for deck, _ in target_decks], action="findNotes")
 
+    # 4. 덱 크기 변화 추이 (Vocabulary / Sentence 카드 생성 시각 기준 월별 누적)
+    vocab_deck = next((deck for deck, label in target_decks if label == "Vocabulary"), None)
+    sentence_deck = next((deck for deck, label in target_decks if label == "Sentence"), None)
+    growth_queries = [f'deck:"{d}"' for d in (vocab_deck, sentence_deck) if d]
+    growth_ids = _multi_find(growth_queries) if growth_queries else []
+    vocab_cids = growth_ids[0] if vocab_deck and len(growth_ids) > 0 else []
+    sent_cids = growth_ids[1 if vocab_deck else 0] if sentence_deck and len(growth_ids) > (1 if vocab_deck else 0) else []
+    deck_growth = deck_growth_history(vocab_cids, sent_cids, rollover, today)
+
     decks = []
     for i, (deck, label) in enumerate(target_decks):
         new, learning, young, mature, suspended, due_today, due_tomorrow = deck_counts[i * 7:(i + 1) * 7]
@@ -241,6 +305,7 @@ def get_overview(now: float | None = None, lang: str = "en") -> dict[str, Any]:
         ],
         "heatmap": days,
         "decks": decks,
+        "deck_growth": deck_growth,
         "rollover_hour": rollover,
         "desired_retention": _desired_retention(target_decks[0][0]),
         "lang": "zh" if is_chinese else "en",

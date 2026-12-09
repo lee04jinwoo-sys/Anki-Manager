@@ -1,5 +1,8 @@
+import type { DeckGrowthPoint } from '../types/stats'
+
 export type ForecastRange = '1m' | '3m' | '6m'
 export type RetentionRange = '3m' | '6m' | '1y'
+export type GrowthRange = '1y' | '2y' | 'all'
 
 export const FORECAST_RANGES: { value: ForecastRange; label: string }[] = [
   { value: '1m', label: '1개월' },
@@ -10,6 +13,11 @@ export const RETENTION_RANGES: { value: RetentionRange; label: string; weeks: nu
   { value: '3m', label: '3개월', weeks: 13 },
   { value: '6m', label: '6개월', weeks: 26 },
   { value: '1y', label: '1년', weeks: 52 },
+]
+export const GROWTH_RANGES: { value: GrowthRange; label: string; months: number | null }[] = [
+  { value: '1y', label: '1년', months: 12 },
+  { value: '2y', label: '2년', months: 24 },
+  { value: 'all', label: '전체', months: null },
 ]
 
 export interface ForecastBar {
@@ -28,4 +36,11 @@ export function forecastSeries(days: { date: string; due: number }[], range: For
     out.push({ start: w[0]!.date, end: w[w.length - 1]!.date, due: w.reduce((a, d) => a + d.due, 0) })
   }
   return out
+}
+
+/** 덱 크기 변화 추이 기간 필터 (1년/2년/전체) */
+export function growthSeries(points: DeckGrowthPoint[], range: GrowthRange): DeckGrowthPoint[] {
+  const limit = GROWTH_RANGES.find((r) => r.value === range)?.months
+  if (!limit) return points
+  return points.slice(-limit)
 }

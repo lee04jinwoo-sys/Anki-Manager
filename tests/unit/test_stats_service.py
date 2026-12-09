@@ -77,3 +77,28 @@ def test_heatmap_fills_365_days_ending_today():
     assert len(hm) == 365
     assert hm[-1] == {"date": "2026-10-10", "reviews": 5, "minutes": 2.0}
     assert hm[0] == {"date": "2025-10-11", "reviews": 0, "minutes": 0.0}
+
+
+def test_deck_growth_history_aggregates_monthly_cumulative_and_added():
+    today = dt.date(2026, 12, 8)
+    vocab_cids = [
+        ts(2026, 9, 15, 10),
+        ts(2026, 9, 20, 10),
+        ts(2026, 11, 1, 3, 59),  # rollover 4시 이전 → 2026-10-31 (10월)
+        ts(2026, 12, 5, 12),
+    ]
+    sentence_cids = [
+        ts(2026, 11, 2, 12),
+        ts(2026, 11, 10, 12),
+        ts(2026, 12, 7, 12),
+    ]
+    series = st.deck_growth_history(vocab_cids, sentence_cids, ROLL, today)
+    assert [p["month"] for p in series] == ["2026-09", "2026-10", "2026-11", "2026-12"]
+    assert series[0] == {"month": "2026-09", "vocabulary": 2, "sentence": 0, "vocabulary_added": 2, "sentence_added": 0}
+    assert series[1] == {"month": "2026-10", "vocabulary": 3, "sentence": 0, "vocabulary_added": 1, "sentence_added": 0}
+    assert series[2] == {"month": "2026-11", "vocabulary": 3, "sentence": 2, "vocabulary_added": 0, "sentence_added": 2}
+    assert series[3] == {"month": "2026-12", "vocabulary": 4, "sentence": 3, "vocabulary_added": 1, "sentence_added": 1}
+
+
+def test_deck_growth_history_empty_returns_empty_list():
+    assert st.deck_growth_history([], [], ROLL, dt.date(2026, 12, 8)) == []

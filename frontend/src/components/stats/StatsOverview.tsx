@@ -6,6 +6,7 @@ import { StatTiles } from './StatTiles'
 import { Heatmap } from './Heatmap'
 import { ForecastChart } from './ForecastChart'
 import { RetentionChart } from './RetentionChart'
+import { DeckGrowthChart } from './DeckGrowthChart'
 import { DeckTable } from './DeckTable'
 import { createLatestRequest } from '../../lib/latestRequest'
 import { storeForLang, viewForLang, type ByLang, type Lang } from '../../lib/langCache'
@@ -64,6 +65,7 @@ export const StatsOverview: React.FC<{ refreshKey: number; language?: 'en' | 'zh
         <ForecastChart forecast={data.forecast} language={language} />
         <RetentionChart weeks={data.weekly_retention} target={data.desired_retention} language={language} />
       </div>
+      <DeckGrowthChart points={data.deck_growth ?? []} language={language} />
       <DeckTable decks={data.decks} target={data.desired_retention} language={language} />
     </div>
   )

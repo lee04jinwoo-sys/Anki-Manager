@@ -16,6 +16,14 @@ export interface HeatmapDay {
   minutes: number
 }
 
+export interface DeckGrowthPoint {
+  month: string
+  vocabulary: number
+  sentence: number
+  vocabulary_added: number
+  sentence_added: number
+}
+
 export interface DeckStats {
   name: string
   label: string
@@ -49,6 +57,7 @@ export interface StatsOverview {
   forecast: { date: string; due: number }[]
   heatmap: HeatmapDay[]
   decks: DeckStats[]
+  deck_growth?: DeckGrowthPoint[]
   rollover_hour: number
   desired_retention: number | null
   lang?: 'en' | 'zh'
