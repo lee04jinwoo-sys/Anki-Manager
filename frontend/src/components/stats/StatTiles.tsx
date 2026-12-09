@@ -49,7 +49,7 @@ const Tile: React.FC<{
         <div className={`text-xs font-semibold ${a.label}`}>{label}</div>
         <div className={`rounded-lg p-1.5 ${a.chip}`}>{icon}</div>
       </div>
-      <div className="mt-2 font-serif text-2xl font-extrabold tracking-tight text-apple-text">{value}</div>
+      <div className="mt-2 font-serif text-2xl font-extrabold tracking-tight text-apple-heading">{value}</div>
       <div className="mt-1 text-[11px] text-apple-secondary">{sub}</div>
     </div>
   )

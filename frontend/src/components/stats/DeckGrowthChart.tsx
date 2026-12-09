@@ -142,9 +142,10 @@ export const DeckGrowthChart: React.FC<{
                   y1={y(t)}
                   y2={y(t)}
                   stroke={t === 0 ? 'var(--viz-neutral)' : 'var(--viz-grid)'}
+                  strokeDasharray={t === 0 ? undefined : '3 3'}
                   strokeWidth={1}
                 />
-                <text x={BAR_PAD.left - 8} y={y(t) + 3} textAnchor="end" fontSize={10} className="fill-apple-secondary">
+                <text x={BAR_PAD.left - 8} y={y(t) + 3} textAnchor="end" fontSize={11} className="fill-apple-secondary">
                   {t > 0 ? `+${formatCount(t)}` : formatCount(t)}
                 </text>
               </g>
@@ -183,7 +184,7 @@ export const DeckGrowthChart: React.FC<{
                     )
                   })}
                   {((daily.length - 1 - i) % labelStep === 0 || i === 0) && (
-                    <text x={BAR_PAD.left + (i + 0.5) * slotW} y={H - 6} textAnchor="middle" fontSize={10} className="fill-apple-secondary">
+                    <text x={BAR_PAD.left + (i + 0.5) * slotW} y={H - 6} textAnchor="middle" fontSize={11} className="fill-apple-secondary">
                       {shortDay(d.date)}
                     </text>
                   )}
@@ -286,8 +287,8 @@ export const DeckGrowthChart: React.FC<{
         <svg width={width} height={H} role="img" aria-label="Vocabulary와 Sentence 덱 크기 변화 추이">
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke="var(--viz-grid)" strokeWidth={1} />
-              <text x={PAD.left - 8} y={y(t) + 3} textAnchor="end" fontSize={10} className="fill-apple-secondary">
+              <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke="var(--viz-grid)" strokeWidth={1} strokeDasharray="3 3" />
+              <text x={PAD.left - 8} y={y(t) + 3} textAnchor="end" fontSize={11} className="fill-apple-secondary">
                 {formatCount(t)}
               </text>
             </g>
@@ -318,14 +319,14 @@ export const DeckGrowthChart: React.FC<{
             </g>
           ))}
           {endLabels.map((l) => (
-            <text key={l.key} x={x(points.length - 1) + 6} y={l.y + 3} fontSize={10} className="fill-apple-text font-mono">
+            <text key={l.key} x={x(points.length - 1) + 6} y={l.y + 3} fontSize={11} className="fill-apple-text tabular-nums">
               {l.text}
             </text>
           ))}
           {points.map((p, i) => (
             <g key={p.month}>
               {((points.length - 1 - i) % labelStep === 0 || i === 0) && (
-                <text x={x(i)} y={H - 6} textAnchor="middle" fontSize={10} className="fill-apple-secondary">
+                <text x={x(i)} y={H - 6} textAnchor="middle" fontSize={11} className="fill-apple-secondary">
                   {shortMonth(p.month)}
                 </text>
               )}

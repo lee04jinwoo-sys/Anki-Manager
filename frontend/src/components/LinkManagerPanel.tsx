@@ -442,7 +442,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
           ].map((t) => (
             <div key={t.label} className={`rounded-xl border bg-apple-card p-4 ${TILE_ACCENTS[t.accent].border}`}>
               <div className={`text-xs font-semibold ${TILE_ACCENTS[t.accent].label}`}>{t.label}</div>
-              <div className="mt-1 text-xl font-extrabold font-serif text-apple-text">
+              <div className="mt-1 text-xl font-extrabold font-serif text-apple-heading">
                 {t.value}
                 <span className="ml-0.5 font-sans text-xs font-normal text-apple-secondary">{t.unit}</span>
               </div>
@@ -501,7 +501,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="단어 또는 뜻 검색..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-apple-bg border border-apple-border focus:border-apple-blue rounded-apple-sm text-apple-text placeholder-apple-secondary outline-none transition-colors"
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-apple-card dark:bg-apple-subtle border border-apple-borderStrong focus:border-apple-blue rounded-md text-apple-text placeholder-apple-secondary outline-none transition-colors"
             />
           </div>
 
@@ -698,10 +698,10 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
                           {item.meaning}
                         </div>
                       </td>
-                      <td className="px-2 py-2 text-right font-mono text-apple-text">
+                      <td className="px-2 py-2 text-right tabular-nums text-apple-text">
                         {item.lapses ? item.lapses : <span className="text-apple-secondary">–</span>}
                       </td>
-                      <td className="px-2 py-2 text-right font-mono">
+                      <td className="px-2 py-2 text-right tabular-nums">
                         {item.link_count > 0 ? <span className="text-apple-text">{item.link_count}</span> : <span className="text-apple-secondary">0</span>}
                       </td>
                       {isLeechMode && (
@@ -712,7 +712,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
                           <select
                             value={choice}
                             onChange={(e) => setChoice(item.note_id, e.target.value as LeechAction)}
-                            className="w-full rounded-apple-sm border border-apple-border bg-apple-bg px-2 py-1 text-xs text-apple-text outline-none focus:border-apple-blue"
+                            className="w-full rounded-md border border-apple-borderStrong bg-apple-card dark:bg-apple-subtle px-2 py-1 text-xs text-apple-text outline-none focus:border-apple-blue"
                           >
                             {LEECH_ACTIONS.map((a) => (
                               <option key={a.value} value={a.value}>
@@ -757,7 +757,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
         </div>
 
         {/* Pagination Bar */}
-        <div className="p-3 border-t border-apple-border/80 flex items-center justify-between text-xs text-apple-secondary font-mono bg-apple-subtle/20">
+        <div className="p-3 border-t border-apple-border/80 flex items-center justify-between text-xs text-apple-secondary tabular-nums bg-apple-subtle/20">
           <div>
             총 {vocabData.total.toLocaleString()}개 중{' '}
             {vocabData.items.length > 0 ? offset + 1 : 0} ~{' '}

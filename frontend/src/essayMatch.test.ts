@@ -84,12 +84,56 @@ describe('essay match: card shell and controls (P1)', () => {
   it('header status and actions are pills', () => {
     expect(header).toContain('rounded-full border border-blue-200 bg-blue-50')
     expect(header).not.toContain('rounded-apple-sm border border-apple-border bg-apple-subtle px-3 py-1.5')
-    expect(header).toContain('bg-apple-bg/95')
+    expect(header).toContain('bg-[#faf9f6]/95') // refined in round 2 to the exact essay header tint
   })
 
   it('vertical rhythm matches essay (24px) and no invalid spacing classes', () => {
     expect(overview).toContain('space-y-6')
     expect(overview).toContain('gap-6')
     expect(linkPanel).not.toContain('space-y-4.5')
+  })
+})
+
+describe('essay match: round 2 (heading ink, header, inputs, mono, chart grid)', () => {
+  const ui = read('src/lib/ui.ts')
+  const forecast = read('src/components/stats/ForecastChart.tsx')
+  const retention = read('src/components/stats/RetentionChart.tsx')
+  const growth = read('src/components/stats/DeckGrowthChart.tsx')
+
+  it('headings and big numbers use the essay heading ink (stone-900 / #f0f0f0)', () => {
+    expect(lightBlock).toContain('--apple-heading: 28 25 23;')
+    expect(darkBlock).toContain('--apple-heading: 240 240 240;')
+    expect(tw).toContain("heading: 'rgb(var(--apple-heading) / <alpha-value>)'")
+    expect(ui).toMatch(/cardTitle\s*=\s*'[^']*text-apple-heading/)
+    expect(tiles).toContain('text-apple-heading')
+  })
+
+  it('header is 56px with essay header tint', () => {
+    expect(header).toContain('h-14')
+    expect(header).toContain('bg-[#faf9f6]/95')
+    expect(header).toContain('dark:bg-[#1c1c1c]/95')
+    expect(header).not.toMatch(/<header className="[^"]*py-3/)
+  })
+
+  it('in-content segment track uses essay stone-100 / #252525', () => {
+    expect(ui).toMatch(/segTrack\s*=\s*'[^']*bg-stone-100[^']*dark:bg-\[#252525\]/)
+  })
+
+  it('table numbers are sans tabular, not mono', () => {
+    expect(deckTable).not.toContain('font-mono')
+    expect(heatmap).not.toContain('font-mono')
+    expect(linkPanel).not.toMatch(/text-right font-mono/)
+  })
+
+  it('inputs sit on the card surface like essay inputs', () => {
+    expect(linkPanel).not.toContain('bg-apple-bg border border-apple-border focus:border-apple-blue')
+    expect(linkPanel).not.toContain('border-apple-border bg-apple-bg px-2 py-1')
+  })
+
+  it('chart grid is dashed and axis text 11px', () => {
+    for (const src of [forecast, retention, growth]) {
+      expect(src).toMatch(/strokeDasharray=(\{[^}]*)?["']3 3["']/)
+      expect(src).not.toContain('fontSize={10}')
+    }
   })
 })

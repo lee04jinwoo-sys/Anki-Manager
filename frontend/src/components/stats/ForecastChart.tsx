@@ -62,8 +62,8 @@ export const ForecastChart: React.FC<{
         <svg width={width} height={H} role="img" aria-label={`향후 ${weekly ? '주별' : '일별'} 복습 예정 카드 수`}>
           {[0, 0.5, 1].map((t) => (
             <g key={t}>
-              <line x1={PAD.left} x2={width - PAD.right} y1={y(max * t)} y2={y(max * t)} stroke="var(--viz-grid)" strokeWidth={1} />
-              <text x={PAD.left - 6} y={y(max * t) + 3} textAnchor="end" fontSize={10} className="fill-apple-secondary">
+              <line x1={PAD.left} x2={width - PAD.right} y1={y(max * t)} y2={y(max * t)} stroke="var(--viz-grid)" strokeWidth={1} strokeDasharray={t === 0 ? undefined : "3 3"} />
+              <text x={PAD.left - 6} y={y(max * t) + 3} textAnchor="end" fontSize={11} className="fill-apple-secondary">
                 {Math.round(max * t).toLocaleString()}
               </text>
             </g>
@@ -97,12 +97,12 @@ export const ForecastChart: React.FC<{
                   <path pointerEvents="none" d={barPath(cx - barW / 2, cx + barW / 2, PAD.top + innerH - h, PAD.top + innerH)} fill="var(--viz-seq-3)" />
                 )}
                 {b === peak && b.due > 0 && (
-                  <text x={cx} y={y(b.due) - 5} textAnchor="middle" fontSize={10} className="fill-apple-text" pointerEvents="none">
+                  <text x={cx} y={y(b.due) - 5} textAnchor="middle" fontSize={11} className="fill-apple-text" pointerEvents="none">
                     {b.due.toLocaleString()}
                   </text>
                 )}
                 {i % labelEvery === 0 && (
-                  <text x={cx} y={H - 6} textAnchor="middle" fontSize={10} className="fill-apple-secondary" pointerEvents="none">
+                  <text x={cx} y={H - 6} textAnchor="middle" fontSize={11} className="fill-apple-secondary" pointerEvents="none">
                     {i === 0 ? (weekly ? '이번 주' : '오늘') : short(b.start)}
                   </text>
                 )}

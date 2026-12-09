@@ -92,11 +92,11 @@ export const DeckTable: React.FC<{
                       성숙 {((d.composition.mature / total) * 100).toFixed(0)}% · 신규 {d.composition.new.toLocaleString()}장
                     </div>
                   </td>
-                  <td className="py-3 text-right font-mono text-apple-text">{d.reviewed_today.toLocaleString()}</td>
-                  <td className="py-3 text-right font-mono text-apple-text">
+                  <td className="py-3 text-right tabular-nums text-apple-text">{d.reviewed_today.toLocaleString()}</td>
+                  <td className="py-3 text-right tabular-nums text-apple-text">
                     {d.due_today.toLocaleString()} <span className="text-apple-secondary">/ {d.due_tomorrow.toLocaleString()}</span>
                   </td>
-                  <td className="py-3 text-right font-mono text-apple-text">
+                  <td className="py-3 text-right tabular-nums text-apple-text">
                     <span className={below ? 'text-apple-orange' : ''}>
                       {below && '▼ '}
                       {pct(all)}
@@ -105,7 +105,7 @@ export const DeckTable: React.FC<{
                       성숙 {pct(d.retention_30d.mature.rate)} · 새싹 {pct(d.retention_30d.young.rate)}
                     </div>
                   </td>
-                  <td className="py-3 text-right font-mono text-apple-text">{d.leech_notes.toLocaleString()}</td>
+                  <td className="py-3 text-right tabular-nums text-apple-text">{d.leech_notes.toLocaleString()}</td>
                 </tr>
               )
             })}

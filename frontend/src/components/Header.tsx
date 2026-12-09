@@ -48,8 +48,8 @@ export const Header: React.FC<HeaderProps> = ({
   const needs = data?.maintenance?.total_needs_count ?? 0
 
   return (
-    <header className="sticky top-0 z-30 border-b border-apple-border bg-apple-bg/95 px-6 py-3 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+    <header className="sticky top-0 z-30 flex h-14 items-center border-b border-[#e9e8e4] bg-[#faf9f6]/95 px-6 backdrop-blur dark:border-[#2f2f2f] dark:bg-[#1c1c1c]/95">
+      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
             <span aria-hidden="true" className="text-xl">🗂️</span>

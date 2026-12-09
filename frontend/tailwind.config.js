@@ -48,6 +48,7 @@ export default {
           border: 'rgb(var(--apple-border) / <alpha-value>)',
           borderStrong: 'rgb(var(--apple-border-strong) / <alpha-value>)',
           text: 'rgb(var(--apple-text) / <alpha-value>)',
+          heading: 'rgb(var(--apple-heading) / <alpha-value>)',
           secondary: 'rgb(var(--apple-secondary) / <alpha-value>)',
           blue: 'rgb(var(--apple-blue) / <alpha-value>)',
           blueHover: 'rgb(var(--apple-blue-hover) / <alpha-value>)',

@@ -88,8 +88,8 @@ export const RetentionChart: React.FC<{
         <svg width={width} height={H} role="img" aria-label="주간 정답률 추이, 성숙 카드와 새싹 카드">
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke="var(--viz-grid)" strokeWidth={1} />
-              <text x={PAD.left - 6} y={y(t) + 3} textAnchor="end" fontSize={10} className="fill-apple-secondary">
+              <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke="var(--viz-grid)" strokeWidth={1} strokeDasharray="3 3" />
+              <text x={PAD.left - 6} y={y(t) + 3} textAnchor="end" fontSize={11} className="fill-apple-secondary">
                 {t}%
               </text>
             </g>
@@ -97,7 +97,7 @@ export const RetentionChart: React.FC<{
           {target !== null && (
             <g>
               <line x1={PAD.left} x2={width - PAD.right} y1={y(target)} y2={y(target)} stroke="var(--viz-neutral)" strokeWidth={1} />
-              <text x={PAD.left + 4} y={y(target) - 4} fontSize={10} className="fill-apple-secondary">
+              <text x={PAD.left + 4} y={y(target) - 4} fontSize={11} className="fill-apple-secondary">
                 목표 {target}%
               </text>
             </g>
@@ -115,14 +115,14 @@ export const RetentionChart: React.FC<{
           ))}
           {/* 마지막 주 직접 라벨: 서로 12px 이상 떨어뜨린다 */}
           {endLabels.map((l) => (
-            <text key={l.key} x={x(weeks.length - 1) + 6} y={l.y + 3} fontSize={10} className="fill-apple-text">
+            <text key={l.key} x={x(weeks.length - 1) + 6} y={l.y + 3} fontSize={11} className="fill-apple-text">
               {l.text}
             </text>
           ))}
           {weeks.map((w, i) => (
             <g key={w.week_end}>
               {(weeks.length - 1 - i) % Math.ceil(weeks.length / 6) === 0 && (
-                <text x={x(i)} y={H - 6} textAnchor="middle" fontSize={10} className="fill-apple-secondary">
+                <text x={x(i)} y={H - 6} textAnchor="middle" fontSize={11} className="fill-apple-secondary">
                   {short(w.week_end)}
                 </text>
               )}

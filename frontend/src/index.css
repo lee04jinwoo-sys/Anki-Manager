@@ -39,6 +39,7 @@
   --apple-border: 231 229 228;
   --apple-border-strong: 226 225 219;
   --apple-text: 55 53 47;
+  --apple-heading: 28 25 23; /* essay stone-900 titles and big numbers */
   --apple-secondary: 120 113 108;
   --apple-blue: 0 102 204;
   --apple-blue-hover: 0 85 170;
@@ -76,6 +77,7 @@
     --apple-border: 46 46 46;
     --apple-border-strong: 56 56 56;
     --apple-text: 230 230 230;
+    --apple-heading: 240 240 240;
     --apple-secondary: 168 162 158;
     --apple-blue: 10 132 255;
     --apple-blue-hover: 64 156 255;

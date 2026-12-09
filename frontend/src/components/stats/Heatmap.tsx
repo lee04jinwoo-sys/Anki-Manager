@@ -88,7 +88,7 @@ export const Heatmap: React.FC<{ days: HeatmapDay[]; rolloverHour: number; lang?
                 <th className="py-1 text-right font-medium">시간(분)</th>
               </tr>
             </thead>
-            <tbody className="font-mono text-apple-text">
+            <tbody className="tabular-nums text-apple-text">
               {[...days].reverse().map((d) => (
                 <tr key={d.date} className="border-t border-apple-border">
                   <td className="py-1">{d.date}</td>
