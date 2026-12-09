@@ -39,4 +39,15 @@ const notes = ["It will take a while to finish.", "I usually take a walk while l
 assert.strictEqual(c.clozeNoteMode(notes, "take a while"), "strict");
 assert.strictEqual(c.clozeMask(notes[1], "take a while", "strict"), null);
 
+// "back" is in CLOZE_STOP (particle), but as the head verb it must still inflect: "backed out of".
+const wb = "back out of A";
+const sb = "She backed out of the trip because of work.";
+assert.ok(c.clozeHighlight(sb, wb, "strict").includes('<span class="example-highlight">backed out of</span>'),
+  "back out of A must match backed out of: " + c.clozeHighlight(sb, wb, "strict"));
+assert.ok(c.clozeMask(sb, wb, "strict").includes("b____"), "front must blank the inflected head verb");
+assert.ok(c.clozeHighlight("He is backing out of the deal.", wb, "strict").includes(">backing out of<"));
+assert.ok(c.clozeHighlight("They back out of deals often.", wb, "strict").includes(">back out of<"));
+// the particle use must keep working without inflection
+assert.ok(c.clozeHighlight("Please come back to me soon.", "come back to A", "strict").includes(">come back to<"));
+
 console.log("cloze cases OK");

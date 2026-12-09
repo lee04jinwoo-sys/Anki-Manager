@@ -132,6 +132,8 @@ function clozeOnePattern(t, loose) {
   if (CLOZE_IRREGULARS[lower]) return CLOZE_IRREGULARS[lower];
   var esc = clozeEscape(lower);
   if (lower === "be") return "(?:be|is|are|was|were|am|been|being|'m|'s|'re)";
+  // "back" is a particle (CLOZE_STOP) but also a head verb: "back out of" -> "backed out of"
+  if (lower === "back") return "back(?:s|ed|ing)?";
   if (lower.length <= 2 || CLOZE_STOP.test(lower) || clozeIsArticle(lower)) return esc;
   if (/[^aeiou]y$/.test(lower)) {
     return clozeEscape(lower.slice(0, -1)) + "(?:y|ies|ied|ying|ier|iest|ily|iness)";
