@@ -7,7 +7,15 @@ logger = logging.getLogger("AnkiManager.design")
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DESIGN_FILE = os.path.join(BASE_DIR, "data", "design_config.json")
-TARGET_MODELS = ["English Vocabulary", "English Sentence", "English Grammar", "English Speaking", "Knowledge Q&A"]
+TARGET_MODELS = [
+    "English Vocabulary",
+    "English Sentence",
+    "English Grammar",
+    "English Speaking",
+    "Chinese Vocabulary",
+    "Chinese Sentence",
+    "Knowledge Q&A",
+]
 
 
 def export_design() -> dict:

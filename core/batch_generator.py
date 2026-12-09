@@ -101,15 +101,6 @@ class BatchSentenceGenerator:
         # 단어 매핑을 위한 딕셔너리
         vocab_map = {item["word"].strip().lower(): item for item in words_data}
 
-        # GCP TTS 클라이언트 초기화 (오디오 생성 시)
-        tts_client = None
-        if generate_audio:
-            try:
-                from google.cloud import texttospeech
-                tts_client = texttospeech.TextToSpeechClient()
-            except Exception as e:
-                logger.warning(f"GCP TTS 클라이언트 초기화 실패 (gTTS 대체 예정): {e}")
-
         created_results = []
         links_to_insert = []
         vocab_ids_updated = set()
@@ -210,7 +201,6 @@ class BatchSentenceGenerator:
                         SET link_count = link_count + 1
                         WHERE note_id = ? AND lang = ?
                     """, (v_id, lang))
-                conn.commit()
                 conn.commit()
 
         return {
