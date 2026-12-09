@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { forecastSeries, growthSeries } from './chartRange'
+import { dailyDeltaSeries, forecastSeries, growthSeries } from './chartRange'
 
 const days = Array.from({ length: 180 }, (_, i) => {
   const d = new Date(2026, 9, 10 + i)
@@ -58,5 +58,20 @@ describe('growthSeries', () => {
     const s = growthSeries(months, 'all')
     expect(s.length).toBe(36)
     expect(s[0]!.month).toBe('2024-01')
+  })
+})
+
+const dailyDeltas = Array.from({ length: 180 }, (_, i) => ({
+  date: `2026-01-${String((i % 28) + 1).padStart(2, '0')}`,
+  vocabulary_delta: i % 3 === 0 ? -2 : 5,
+  sentence_delta: 3,
+  source: 'created' as const,
+}))
+
+describe('dailyDeltaSeries', () => {
+  it('1m returns last 30 days, 3m returns last 90 days, 6m returns all 180 days', () => {
+    expect(dailyDeltaSeries(dailyDeltas, '1m')).toHaveLength(30)
+    expect(dailyDeltaSeries(dailyDeltas, '3m')).toHaveLength(90)
+    expect(dailyDeltaSeries(dailyDeltas, '6m')).toHaveLength(180)
   })
 })

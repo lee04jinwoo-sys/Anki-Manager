@@ -102,3 +102,20 @@ def test_deck_growth_history_aggregates_monthly_cumulative_and_added():
 
 def test_deck_growth_history_empty_returns_empty_list():
     assert st.deck_growth_history([], [], ROLL, dt.date(2026, 12, 8)) == []
+
+
+def test_deck_growth_daily_uses_snapshots_for_net_change_and_falls_back_to_created():
+    today = dt.date(2026, 12, 8)
+    vocab_cids = [ts(2026, 12, 6, 10), ts(2026, 12, 6, 14), ts(2026, 12, 8, 12)]
+    sent_cids = [ts(2026, 12, 7, 12)]
+    snapshots = {
+        "2026-12-07": {"vocabulary": 100, "sentence": 50},
+        "2026-12-08": {"vocabulary": 97, "sentence": 52},  # vocab 순감소(-3), sentence 순증가(+2)
+    }
+    daily = st.deck_growth_daily(vocab_cids, sent_cids, ROLL, today, days=3, snapshots=snapshots)
+    assert [d["date"] for d in daily] == ["2026-12-06", "2026-12-07", "2026-12-08"]
+    # 12/06, 12/07은 전일 스냅샷이 없으므로 카드 생성일 기준 fallback
+    assert daily[0] == {"date": "2026-12-06", "vocabulary_delta": 2, "sentence_delta": 0, "source": "created"}
+    assert daily[1] == {"date": "2026-12-07", "vocabulary_delta": 0, "sentence_delta": 1, "source": "created"}
+    # 12/08은 12/07과 12/08 연속 스냅샷이 있으므로 실제 순변화(음수 포함)
+    assert daily[2] == {"date": "2026-12-08", "vocabulary_delta": -3, "sentence_delta": 2, "source": "snapshot"}

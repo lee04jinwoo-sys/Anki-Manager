@@ -65,7 +65,7 @@ export const StatsOverview: React.FC<{ refreshKey: number; language?: 'en' | 'zh
         <ForecastChart forecast={data.forecast} language={language} />
         <RetentionChart weeks={data.weekly_retention} target={data.desired_retention} language={language} />
       </div>
-      <DeckGrowthChart points={data.deck_growth ?? []} language={language} />
+      <DeckGrowthChart points={data.deck_growth ?? []} daily={data.deck_growth_daily ?? []} language={language} />
       <DeckTable decks={data.decks} target={data.desired_retention} language={language} />
     </div>
   )

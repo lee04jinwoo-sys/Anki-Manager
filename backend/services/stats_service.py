@@ -8,11 +8,20 @@ button (1 = Again, 0 = manual entry) and ``type`` is 0 learn / 1 review / 2 rele
 from __future__ import annotations
 
 import datetime as dt
+import json
+import logging
+import os
+import tempfile
 import time
 from collections import defaultdict
+from pathlib import Path
 from typing import Any, Iterable
 
 from integrations.anki_connect import AnkiConnector
+
+logger = logging.getLogger("StatsService")
+DECK_SNAPSHOT_FILE = Path(__file__).resolve().parents[2] / "data" / "deck_size_snapshots.json"
+DAILY_DELTA_DAYS = 180
 
 ENGLISH_PARENT = "1. Language::1.1. English"
 ENGLISH_DECKS = [
@@ -191,6 +200,93 @@ def deck_growth_history(
     return out
 
 
+def deck_growth_daily(
+    vocab_card_ids: Iterable[int],
+    sentence_card_ids: Iterable[int],
+    rollover_hour: int,
+    today: dt.date,
+    days: int = DAILY_DELTA_DAYS,
+    snapshots: dict[str, dict[str, int]] | None = None,
+) -> list[dict[str, Any]]:
+    """일별 Vocabulary/Sentence 덱 변화량.
+    전일·당일 스냅샷이 모두 있으면 실제 순변화(삭제/이동 포함, 음수 가능),
+    없으면 카드 생성 시각(cid) 기준 일별 추가량으로 채운다.
+    """
+    snaps = snapshots or {}
+    start = today - dt.timedelta(days=days - 1)
+    start_iso = start.isoformat()
+    today_iso = today.isoformat()
+
+    vocab_created: dict[str, int] = defaultdict(int)
+    sent_created: dict[str, int] = defaultdict(int)
+    for cid in vocab_card_ids:
+        if isinstance(cid, int) and cid > 0:
+            dk = day_key(cid, rollover_hour)
+            if start_iso <= dk <= today_iso:
+                vocab_created[dk] += 1
+    for cid in sentence_card_ids:
+        if isinstance(cid, int) and cid > 0:
+            dk = day_key(cid, rollover_hour)
+            if start_iso <= dk <= today_iso:
+                sent_created[dk] += 1
+
+    out: list[dict[str, Any]] = []
+    for i in range(days - 1, -1, -1):
+        d = today - dt.timedelta(days=i)
+        d_iso = d.isoformat()
+        prev_iso = (d - dt.timedelta(days=1)).isoformat()
+        if d_iso in snaps and prev_iso in snaps:
+            cur_s, prev_s = snaps[d_iso], snaps[prev_iso]
+            out.append({
+                "date": d_iso,
+                "vocabulary_delta": int(cur_s.get("vocabulary", 0)) - int(prev_s.get("vocabulary", 0)),
+                "sentence_delta": int(cur_s.get("sentence", 0)) - int(prev_s.get("sentence", 0)),
+                "source": "snapshot",
+            })
+        else:
+            out.append({
+                "date": d_iso,
+                "vocabulary_delta": vocab_created.get(d_iso, 0),
+                "sentence_delta": sent_created.get(d_iso, 0),
+                "source": "created",
+            })
+    return out
+
+
+def _record_and_load_deck_snapshots(
+    lang_key: str, today_iso: str, vocab_total: int, sentence_total: int
+) -> dict[str, dict[str, int]]:
+    """오늘 덱 크기를 JSON 스냅샷 파일에 원자적으로 기록하고 해당 언어 스냅샷 맵을 반환."""
+    store: dict[str, dict[str, dict[str, int]]] = {}
+    try:
+        if DECK_SNAPSHOT_FILE.exists():
+            raw = json.loads(DECK_SNAPSHOT_FILE.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                store = raw
+    except Exception as e:
+        logger.warning("Failed to read deck size snapshots: %s", e)
+
+    lang_snaps = dict(store.get(lang_key) or {})
+    entry = {"vocabulary": int(vocab_total), "sentence": int(sentence_total)}
+    if lang_snaps.get(today_iso) != entry:
+        lang_snaps[today_iso] = entry
+        store[lang_key] = lang_snaps
+        try:
+            DECK_SNAPSHOT_FILE.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp_path = tempfile.mkstemp(dir=DECK_SNAPSHOT_FILE.parent, suffix=".tmp")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    json.dump(store, f, ensure_ascii=False, sort_keys=True)
+                os.replace(tmp_path, DECK_SNAPSHOT_FILE)
+            except Exception:
+                if os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
+                raise
+        except Exception as e:
+            logger.warning("Failed to write deck size snapshots: %s", e)
+    return lang_snaps
+
+
 # ---- Anki access -------------------------------------------------------
 def _multi_find(queries: list[str], action: str = "findCards") -> list[list[int]]:
     actions = [{"action": action, "version": 6, "params": {"query": q}} for q in queries]
@@ -255,7 +351,7 @@ def get_overview(now: float | None = None, lang: str = "en") -> dict[str, Any]:
     # 만성 오답은 노트(단어) 단위로 센다 (findNotes는 조건에 맞는 카드가 있는 노트를 돌려준다)
     leech_notes = _multi_count([f'deck:"{deck}" {LEECH_QUERY}' for deck, _ in target_decks], action="findNotes")
 
-    # 4. 덱 크기 변화 추이 (Vocabulary / Sentence 카드 생성 시각 기준 월별 누적)
+    # 4. 덱 크기 변화 추이 (Vocabulary / Sentence 카드 생성 시각 기준 월별 누적 + 일별 순변화)
     vocab_deck = next((deck for deck, label in target_decks if label == "Vocabulary"), None)
     sentence_deck = next((deck for deck, label in target_decks if label == "Sentence"), None)
     growth_queries = [f'deck:"{d}"' for d in (vocab_deck, sentence_deck) if d]
@@ -263,6 +359,9 @@ def get_overview(now: float | None = None, lang: str = "en") -> dict[str, Any]:
     vocab_cids = growth_ids[0] if vocab_deck and len(growth_ids) > 0 else []
     sent_cids = growth_ids[1 if vocab_deck else 0] if sentence_deck and len(growth_ids) > (1 if vocab_deck else 0) else []
     deck_growth = deck_growth_history(vocab_cids, sent_cids, rollover, today)
+    lang_key = "zh" if is_chinese else "en"
+    snaps = _record_and_load_deck_snapshots(lang_key, today.isoformat(), len(vocab_cids), len(sent_cids))
+    deck_growth_daily_series = deck_growth_daily(vocab_cids, sent_cids, rollover, today, snapshots=snaps)
 
     decks = []
     for i, (deck, label) in enumerate(target_decks):
@@ -306,6 +405,7 @@ def get_overview(now: float | None = None, lang: str = "en") -> dict[str, Any]:
         "heatmap": days,
         "decks": decks,
         "deck_growth": deck_growth,
+        "deck_growth_daily": deck_growth_daily_series,
         "rollover_hour": rollover,
         "desired_retention": _desired_retention(target_decks[0][0]),
         "lang": "zh" if is_chinese else "en",

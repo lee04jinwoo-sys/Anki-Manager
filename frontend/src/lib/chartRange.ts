@@ -1,8 +1,9 @@
-import type { DeckGrowthPoint } from '../types/stats'
+import type { DeckGrowthDailyPoint, DeckGrowthPoint } from '../types/stats'
 
 export type ForecastRange = '1m' | '3m' | '6m'
 export type RetentionRange = '3m' | '6m' | '1y'
 export type GrowthRange = '1y' | '2y' | 'all'
+export type DailyDeltaRange = '1m' | '3m' | '6m'
 
 export const FORECAST_RANGES: { value: ForecastRange; label: string }[] = [
   { value: '1m', label: '1개월' },
@@ -18,6 +19,11 @@ export const GROWTH_RANGES: { value: GrowthRange; label: string; months: number 
   { value: '1y', label: '1년', months: 12 },
   { value: '2y', label: '2년', months: 24 },
   { value: 'all', label: '전체', months: null },
+]
+export const DAILY_DELTA_RANGES: { value: DailyDeltaRange; label: string; days: number }[] = [
+  { value: '1m', label: '1개월', days: 30 },
+  { value: '3m', label: '3개월', days: 90 },
+  { value: '6m', label: '6개월', days: 180 },
 ]
 
 export interface ForecastBar {
@@ -43,4 +49,10 @@ export function growthSeries(points: DeckGrowthPoint[], range: GrowthRange): Dec
   const limit = GROWTH_RANGES.find((r) => r.value === range)?.months
   if (!limit) return points
   return points.slice(-limit)
+}
+
+/** 일별 덱 순변화 기간 필터 (1개월/3개월/6개월) */
+export function dailyDeltaSeries(points: DeckGrowthDailyPoint[], range: DailyDeltaRange): DeckGrowthDailyPoint[] {
+  const days = DAILY_DELTA_RANGES.find((r) => r.value === range)?.days ?? 30
+  return points.slice(-days)
 }

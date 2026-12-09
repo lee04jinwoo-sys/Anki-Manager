@@ -24,6 +24,13 @@ export interface DeckGrowthPoint {
   sentence_added: number
 }
 
+export interface DeckGrowthDailyPoint {
+  date: string
+  vocabulary_delta: number
+  sentence_delta: number
+  source: 'snapshot' | 'created'
+}
+
 export interface DeckStats {
   name: string
   label: string
@@ -58,6 +65,7 @@ export interface StatsOverview {
   heatmap: HeatmapDay[]
   decks: DeckStats[]
   deck_growth?: DeckGrowthPoint[]
+  deck_growth_daily?: DeckGrowthDailyPoint[]
   rollover_hour: number
   desired_retention: number | null
   lang?: 'en' | 'zh'
