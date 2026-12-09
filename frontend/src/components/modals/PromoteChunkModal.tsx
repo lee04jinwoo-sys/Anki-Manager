@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   X,
   Sparkles,
@@ -8,6 +8,7 @@ import {
   Flame,
 } from 'lucide-react'
 import { api } from '../../api/client'
+import { createLatestRequest } from '../../lib/latestRequest'
 import type { LinkVocabItem } from '../../types/dashboard'
 import type {
   CollocationCandidate,
@@ -49,12 +50,32 @@ export const PromoteChunkModal: React.FC<PromoteChunkModalProps> = ({
   const [addSentences, setAddSentences] = useState(true)
   const [resetToNew, setResetToNew] = useState(true)
 
+  const latestLoad = useRef(createLatestRequest())
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const clearCloseTimer = () => {
+    if (closeTimer.current !== null) {
+      clearTimeout(closeTimer.current)
+      closeTimer.current = null
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      latestLoad.current.begin()
+      clearCloseTimer()
+    }
+  }, [])
+
   // Fetch collocations when targetItem changes
   useEffect(() => {
+    clearCloseTimer()
     if (!isOpen || !targetItem) {
+      latestLoad.current.begin()
       setCollocations(null)
       setError(null)
       setSuccessMsg(null)
+      setIsLoading(false)
       return
     }
 
@@ -64,18 +85,21 @@ export const PromoteChunkModal: React.FC<PromoteChunkModalProps> = ({
   // refresh=true 면 저장된 후보를 무시하고 Gemini로 새로 만든다
   const loadCollocations = async (refresh: boolean) => {
     if (!targetItem) return
+    const isCurrent = latestLoad.current.begin()
     setIsLoading(true)
     setError(null)
     try {
       const res = await api.getCollocations(targetItem.word, refresh)
+      if (!isCurrent()) return
       setCollocations(res)
       if (res.candidates && res.candidates.length > 0 && res.candidates[0]) {
         applyCandidate(res.candidates[0], 0)
       }
     } catch (err) {
+      if (!isCurrent()) return
       setError(err instanceof Error ? err.message : '고빈도 청크 후보를 탐색하는 중 오류가 발생했습니다.')
     } finally {
-      setIsLoading(false)
+      if (isCurrent()) setIsLoading(false)
     }
   }
 
@@ -125,7 +149,9 @@ export const PromoteChunkModal: React.FC<PromoteChunkModalProps> = ({
       if (onPromoted) {
         onPromoted(res)
       }
-      setTimeout(() => {
+      clearCloseTimer()
+      closeTimer.current = setTimeout(() => {
+        closeTimer.current = null
         onClose()
       }, 1500)
     } catch (err) {

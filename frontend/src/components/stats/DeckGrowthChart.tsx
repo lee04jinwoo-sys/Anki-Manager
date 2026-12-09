@@ -66,10 +66,12 @@ export const DeckGrowthChart: React.FC<{
     return null
   }
 
+  const effectiveMode: ChartMode = mode === 'cumulative' && points.length === 0 ? 'daily' : mode
+
   const controls = (
     <div className="flex flex-wrap items-center gap-1.5">
       <RangeToggle
-        value={mode}
+        value={effectiveMode}
         options={MODE_OPTIONS}
         onChange={(next) => {
           setHover(null)
@@ -77,7 +79,7 @@ export const DeckGrowthChart: React.FC<{
           setMode(next)
         }}
       />
-      {mode === 'cumulative' ? (
+      {effectiveMode === 'cumulative' ? (
         <RangeToggle value={range} options={GROWTH_RANGES} onChange={setRange} />
       ) : (
         <RangeToggle value={dailyRange} options={DAILY_DELTA_RANGES} onChange={setDailyRange} />
@@ -85,7 +87,7 @@ export const DeckGrowthChart: React.FC<{
     </div>
   )
 
-  if (mode === 'daily') {
+  if (effectiveMode === 'daily') {
     const innerW = Math.max(1, width - BAR_PAD.left - BAR_PAD.right)
     const innerH = H - BAR_PAD.top - BAR_PAD.bottom
     const maxPos = Math.max(1, ...daily.flatMap((d) => [d.vocabulary_delta, d.sentence_delta, 0]))
@@ -300,7 +302,7 @@ export const DeckGrowthChart: React.FC<{
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />
-              {hover !== null && (
+              {hover !== null && hover < points.length && (
                 <circle
                   cx={x(hover)}
                   cy={y(points[hover]![s.key])}

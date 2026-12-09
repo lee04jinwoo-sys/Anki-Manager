@@ -90,14 +90,14 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
     null,
   )
 
-  // Reset selection and mode on language switch
+  const prevLangRef = useRef(language)
+  const pollSeqRef = useRef(0)
+
   useEffect(() => {
-    setStats(null)
-    setCorpusStats(null)
-    setSelectedMap(new Map())
-    setOffset(0)
-    setFilterMode(language === 'zh' ? 'all' : 'leech')
-  }, [language])
+    return () => {
+      pollSeqRef.current += 1
+    }
+  }, [])
 
   const [, startTransition] = useTransition()
 
@@ -176,13 +176,33 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
     }
   }, [filterMode, offset, debouncedSearch, language])
 
+  const fetchStatsRef = useRef(fetchStats)
+  const fetchVocabRef = useRef(fetchVocab)
+  useEffect(() => {
+    fetchStatsRef.current = fetchStats
+    fetchVocabRef.current = fetchVocab
+  }, [fetchStats, fetchVocab])
+
   useEffect(() => {
     fetchStats()
   }, [fetchStats])
 
   useEffect(() => {
+    if (prevLangRef.current !== language) {
+      prevLangRef.current = language
+      pollSeqRef.current += 1
+      setStats(null)
+      setCorpusStats(null)
+      setSelectedMap(new Map())
+      setOffset(0)
+      const nextMode: FilterMode = language === 'zh' ? 'all' : 'leech'
+      if (filterMode !== nextMode) {
+        setFilterMode(nextMode)
+        return
+      }
+    }
     fetchVocab()
-  }, [fetchVocab])
+  }, [language, filterMode, fetchVocab])
 
   // Full Scan
   const handleFullScan = async () => {
@@ -304,19 +324,23 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
     setChoices((prev) => new Map(prev).set(noteId, action))
 
   const waitForJobThenRefresh = async () => {
+    const mySeq = ++pollSeqRef.current
     const deadline = Date.now() + 10 * 60 * 1000
     while (Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 1500))
+      if (pollSeqRef.current !== mySeq) return
       try {
         const st = await api.getJobState()
+        if (pollSeqRef.current !== mySeq) return
         if (!st.is_running) break
       } catch {
         break
       }
     }
-    await fetchStats()
-    await fetchVocab()
-    if (onRefreshDashboard) onRefreshDashboard()
+    if (pollSeqRef.current !== mySeq) return
+    await fetchStatsRef.current()
+    await fetchVocabRef.current()
+    if (pollSeqRef.current === mySeq && onRefreshDashboard) onRefreshDashboard()
   }
 
   const handleApplyLeech = async () => {

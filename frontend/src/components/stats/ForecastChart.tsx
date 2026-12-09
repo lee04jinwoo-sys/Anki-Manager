@@ -37,6 +37,8 @@ export const ForecastChart: React.FC<{
   const weekly = range !== '1m'
   const langLabel = language === 'zh' ? '중국어 덱' : '영어 덱'
 
+  if (bars.length === 0) return null
+
   const max = niceMax(Math.max(...bars.map((b) => b.due)))
   const innerW = width - PAD.left - PAD.right
   const innerH = H - PAD.top - PAD.bottom
