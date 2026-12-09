@@ -16,6 +16,19 @@ from config import (
     DECK_ZH_VOCAB, MODEL_ZH_VOCAB, DECK_ZH_SENTENCE, MODEL_ZH_SENTENCE
 )
 from integrations.anki_connect import AnkiConnector
+from core.expression_matcher import (
+    ADVERB_TOKEN,
+    INDEX_PREFIX_LEN,
+    IRREGULAR_VERBS,
+    NOUN_PHRASE_PATTERN,
+    OPTIONAL_ADVERB,
+    PREPOSITIONS_AND_ARTICLES,
+    TOO_COMMON_SINGLE_VERBS,
+    build_expression_regex,
+    extract_index_keywords,
+    index_key as _expr_index_key,
+    verb_to_regex as _expr_verb_to_regex,
+)
 from core.zh_matcher import ChineseMatcher
 
 logger = logging.getLogger("LinkManager")
@@ -139,101 +152,29 @@ def backup_templates() -> Optional[str]:
 
 
 class PatternMatcher:
-    """단어 및 숙어(A, B, V-ing 등 플레이스홀더 포함) 고정밀 정규식 엔진"""
+    """단어 및 숙어(A, B, A's, one's, V-ing 등 플레이스홀더 포함) 고정밀 정규식 엔진"""
 
-    IRREGULAR_VERBS = {
-        "be": r"(?:be|am|is|are|was|were|been|being|'s|'re|'m)",
-        "have": r"(?:have|has|had|having|'ve|'d)",
-        "do": r"(?:do|does|did|doing|done)",
-        "take": r"t(?:ake|ook|aken|aking|akes)",
-        "come": r"c(?:ome|ame|oming|omes)",
-        "get": r"g(?:et|ot|otten|etting|ets)",
-        "make": r"m(?:ake|ade|aking|akes)",
-        "go": r"(?:go|went|gone|going|goes)",
-        "see": r"s(?:ee|aw|een|eeing|ees)",
-        "bring": r"br(?:ing|ought|inging|ings)",
-        "catch": r"c(?:atch|aught|atching|atches)",
-        "give": r"g(?:ive|ave|iven|iving|ives)",
-        "keep": r"k(?:eep|ept|eeping|eeps)",
-        "hold": r"h(?:old|eld|olding|olds)",
-        "find": r"f(?:ind|ound|inding|inds)",
-        "run": r"r(?:un|an|unning|uns)",
-        "set": r"s(?:et|etting|ets)",
-        "put": r"p(?:ut|utting|uts)",
-        "tell": r"t(?:ell|old|elling|ells)",
-        "say": r"s(?:ay|aid|aying|ays)",
-        "leave": r"l(?:eave|eft|eaving|eaves)",
-        "feel": r"f(?:eel|elt|eeling|eels)",
-        "lead": r"l(?:ead|ed|eading|eads)",
-        "speak": r"sp(?:eak|oke|oken|eaking|eaks)",
-        "break": r"br(?:eak|oke|oken|eaking|eaks)",
-        "buy": r"b(?:uy|ought|uying|uys)",
-        "think": r"th(?:ink|ought|inking|inks)",
-        "strike": r"str(?:ike|uck|iking|ikes)",
-    }
-
-    # 순수 기능어/전치사 (이것만으로는 숙어로 인정 X)
-    PREPOSITIONS_AND_ARTICLES = {
-        'of', 'in', 'on', 'at', 'to', 'for', 'with', 'by', 'from',
-        'up', 'out', 'over', 'off', 'into', 'about', 'through', 'between',
-        'among', 'after', 'before', 'against', 'under', 'below', 'above',
-        'behind', 'beyond', 'down', 'near', 'toward', 'upon', 'onto',
-        'across', 'along', 'around', 'until', 'since', 'during', 'without',
-        'within', 'a', 'an', 'the', 'and', 'or', 'as', 'than', 'it'
-    }
-
-    # 너무 흔한 단일 동사 (단독+A는 99% 오매칭이므로 스킵)
-    TOO_COMMON_SINGLE_VERBS = {'see', 'do', 'make', 'get', 'go', 'take', 'have', 'say', 'tell', 'know'}
-
-    # 주어/목적어 대명사 및 명사구 패턴
-    NOUN_PHRASE_PATTERN = r"(?:(?:i|you|he|she|it|we|they|me|him|her|us|them)|(?:the\s+|a\s+|an\s+|my\s+|your\s+|his\s+|her\s+|our\s+|their\s+)?[\w'-]+(?:\s+[\w'-]+){0,2})"
-
-    # 개별 부사 단어 목록 (빈출 부사 및 강조어)
-    ADVERB_TOKEN = r"(?:way|far|really|so|much|well|still|just|quite|completely|totally|fairly|already|never|always|definitely|certainly|not|n't|almost|hardly|barely|scarcely|more|less|too|even)"
-
-    # 선택적 부사 수식어 (0~2단어 연속 결합 허용: e.g., 'always so', 'really quite', 'still way', 'far more')
-    OPTIONAL_ADVERB = rf"(?:\s+{ADVERB_TOKEN}(?:\s+{ADVERB_TOKEN})?)?"
+    IRREGULAR_VERBS = IRREGULAR_VERBS
+    PREPOSITIONS_AND_ARTICLES = PREPOSITIONS_AND_ARTICLES
+    TOO_COMMON_SINGLE_VERBS = TOO_COMMON_SINGLE_VERBS
+    NOUN_PHRASE_PATTERN = NOUN_PHRASE_PATTERN
+    ADVERB_TOKEN = ADVERB_TOKEN
+    OPTIONAL_ADVERB = OPTIONAL_ADVERB
+    INDEX_PREFIX_LEN = INDEX_PREFIX_LEN
 
     @classmethod
     def verb_to_regex(cls, token: str) -> str:
-        low = token.lower()
-        if low in cls.IRREGULAR_VERBS:
-            return cls.IRREGULAR_VERBS[low]
-        if low.endswith('e') and len(low) > 2:
-            base = low[:-1]
-            return rf"{re.escape(base)}(?:e|ed|es|ing)"
-        if low.endswith('y') and len(low) > 2:
-            base = low[:-1]
-            return rf"(?:{re.escape(base)}(?:y|ies|ied|ying)|{re.escape(low)})"
-        return rf"{re.escape(low)}(?:s|ed|es|ing)?"
-
-    INDEX_PREFIX_LEN = 3
+        return _expr_verb_to_regex(token)
 
     @classmethod
     def index_key(cls, token: str) -> str:
         """역색인 키: 앞 3글자. 변화형(accommodated, carried, loved)도 원형과 같은 키를 갖는다."""
-        return token[:cls.INDEX_PREFIX_LEN]
+        return _expr_index_key(token)
 
     @classmethod
     def get_index_keywords(cls, cleaned_text: str) -> List[str]:
-        """
-        역색인 사전 필터용 키워드(앞 3글자) 추출. 최종 판정은 build_regex가 한다.
-        - 불규칙 동사(take/took, run/ran)는 접두어가 바뀌므로 키에서 뺀다.
-        - 전치사·관사·be/have/do, 플레이스홀더, '/' 대안 표기, 괄호 안 내용은 뺀다.
-        - 키가 하나도 없으면 빈 리스트 → 호출부가 전체 문장을 정규식으로 검사한다.
-        """
-        text = re.sub(r'\(.*?\)', '', cleaned_text).lower()
-        keys = []
-        for t in text.split():
-            if '/' in t or t.upper() in ('A', 'B', 'C', 'V', 'V-ING', 'V_ING'):
-                continue
-            t_clean = re.sub(r"[^\w'-]", '', t)
-            if len(t_clean) < 2 or t_clean in cls.IRREGULAR_VERBS:
-                continue
-            if t_clean in cls.PREPOSITIONS_AND_ARTICLES or t_clean in ('be', 'have', 'do'):
-                continue
-            keys.append(cls.index_key(t_clean))
-        return keys
+        """역색인 사전 필터용 키워드(앞 3글자) 추출. 불규칙 동사·슬롯·소유격은 제외한다."""
+        return extract_index_keywords(cleaned_text)
 
     @classmethod
     def build_regex(cls, word_or_idiom: str) -> Optional[re.Pattern]:
@@ -243,82 +184,11 @@ class PatternMatcher:
     @classmethod
     def clear_regex_cache(cls) -> None:
         _cached_build_regex.cache_clear()
+        build_expression_regex.cache_clear()
 
     @classmethod
     def _build_regex_uncached(cls, word_or_idiom: str) -> Optional[re.Pattern]:
-        cleaned = clean_text(word_or_idiom).strip()
-        if not cleaned:
-            return None
-
-        cleaned = re.sub(r'\(.*?\)', '', cleaned).strip()
-        tokens = cleaned.split()
-        if not tokens:
-            return None
-
-        upper_tokens = [t.upper() for t in tokens]
-        has_placeholder = any(t in ('A', 'B', 'C', 'V', 'V-ING', 'V_ING') for t in upper_tokens)
-
-        # 플레이스홀더를 제외한 실제 단어들
-        non_placeholder_tokens = [
-            re.sub(r"[^\w'-]", '', t).lower()
-            for t in tokens
-            if t.upper() not in ('A', 'B', 'C', 'V', 'V-ING', 'V_ING')
-        ]
-        non_placeholder_tokens = [t for t in non_placeholder_tokens if t]
-
-        # [특이도 필터 1] 플레이스홀더 포함 숙어인데 의미어가 하나도 없거나 전부 전치사/관사뿐인 경우 스킵!
-        # 예: 'A over B', 'A out of B' -> 100% false positive 폭탄이므로 스킵
-        if has_placeholder:
-            if not non_placeholder_tokens:
-                return None
-            if all(t in cls.PREPOSITIONS_AND_ARTICLES for t in non_placeholder_tokens):
-                return None
-            # 예: 'see A' 처럼 단일 초빈출 동사 1개뿐인 경우 스킵
-            if len(non_placeholder_tokens) == 1 and non_placeholder_tokens[0] in cls.TOO_COMMON_SINGLE_VERBS:
-                return None
-
-        # [특수 케이스] 'many a A' -> 고정 관용구이므로 'many a [단어]' 엄격 매칭
-        if len(tokens) == 3 and tokens[0].lower() == 'many' and tokens[1].lower() == 'a' and upper_tokens[2] == 'A':
-            return re.compile(r"\bmany\s+a\s+[a-zA-Z]+(?:\s+[a-zA-Z]+){0,2}\b", re.IGNORECASE)
-
-        pattern_parts = []
-        for i, token in enumerate(tokens):
-            t_upper = token.upper()
-            if t_upper in ('A', 'B', 'C'):
-                pattern_parts.append(cls.NOUN_PHRASE_PATTERN)
-            elif t_upper in ('V-ING', 'V_ING'):
-                pattern_parts.append(r"[a-zA-Z'-]+ing")
-            elif t_upper == 'V':
-                pattern_parts.append(r"[a-zA-Z'-]+")
-            elif '/' in token:
-                sub_parts = [re.escape(p) for p in token.split('/') if p]
-                pattern_parts.append(rf"(?:{'|'.join(sub_parts)})")
-            else:
-                token_clean = re.sub(r"[^\w'-]", '', token).lower()
-                if not token_clean:
-                    continue
-
-                if token_clean in cls.IRREGULAR_VERBS:
-                    v_regex = cls.IRREGULAR_VERBS[token_clean]
-                    # be 동사나 일반 동사 뒤에 선택적 부사 허용
-                    if token_clean == 'be':
-                        pattern_parts.append(rf"(?:{v_regex}){cls.OPTIONAL_ADVERB}")
-                    else:
-                        pattern_parts.append(v_regex)
-                elif i == 0 and len(tokens) > 1:
-                    pattern_parts.append(cls.verb_to_regex(token_clean))
-                elif len(tokens) == 1:
-                    pattern_parts.append(cls.verb_to_regex(token_clean))
-                else:
-                    pattern_parts.append(re.escape(token_clean))
-
-        # be 동사 축약형('s) 허용: 주어 바로 뒤에 's가 붙는 경우 (he's, it's 등)
-        # 공백 또는 따옴표 축약 결합 허용
-        regex_str = r"\b" + r"(?:\s+|(?=[']))".join(pattern_parts) + r"\b"
-        try:
-            return re.compile(regex_str, re.IGNORECASE)
-        except re.error:
-            return re.compile(r"\b" + re.escape(cleaned.lower()) + r"\b", re.IGNORECASE)
+        return build_expression_regex(word_or_idiom)
 
 
 @functools.lru_cache(maxsize=32768)
