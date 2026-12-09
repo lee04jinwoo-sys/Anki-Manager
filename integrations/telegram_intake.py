@@ -1,6 +1,7 @@
 """텔레그램으로 보낸 단어·문장을 Anki 카드로 등록하고 결과를 답장한다.
 
-마침표(. ? !)로 끝나면 문장 카드, 아니면 단어 카드. 등록은 같은 서버의 Anki Manager
+마침표(. ? !)로 끝나면 문장 카드, 아니면 단어 카드. 한글이 든 줄은 바로 등록하지 않고 영어 후보를
+버튼으로 보여준 뒤, 누른 표현만 등록한다 (2026-12-08). 등록은 같은 서버의 Anki Manager
 백엔드 API를 부른다 (웹 화면과 같은 규칙·링크 색인을 쓰기 위해). 허락된 채팅만 받는다.
 
 실행: TELEGRAM_BOT_TOKEN, TELEGRAM_ALLOWED_CHAT_ID 환경 변수를 두고
@@ -12,6 +13,8 @@ import datetime
 import json
 import logging
 import os
+import re
+import secrets
 import time
 from pathlib import Path
 import threading
@@ -25,7 +28,11 @@ logger = logging.getLogger("telegram_intake")
 BACKEND_URL = os.environ.get("ANKI_MANAGER_URL", "http://127.0.0.1:8001")
 SENTENCE_ENDINGS = (".", "?", "!")
 USAGE = ("단어는 그대로, 문장은 마침표(. ? !)로 끝내서 보내 주세요. 여러 줄로 보내면 줄마다 등록해요.\n"
+         "한국어로 보내면 영어 표현 후보를 골라서 넣을 수 있어요.\n"
          "/undo: 방금 넣은 카드 지우기")
+KO_TAG = "ko_input"
+_HANGUL = re.compile(r"[\uac00-\ud7a3\u3131-\u318e]")
+EXPIRED = "⌛ 만료된 선택이에요. 한국어를 다시 보내 주세요."
 MAX_LINES = 20
 UNDO_WINDOW = datetime.timedelta(hours=24)
 HISTORY_PATH = Path(__file__).resolve().parents[1] / "data" / "telegram_added.json"
@@ -45,6 +52,10 @@ def classify(text):
     return ("sentence" if body.endswith(SENTENCE_ENDINGS) else "vocab"), body
 
 
+def is_korean(text):
+    return bool(_HANGUL.search(text or ""))
+
+
 def _format_reply(kind, res):
     data = res.get("data") or {}
     label = "문장" if kind == "sentence" else "단어"
@@ -58,11 +69,17 @@ def _format_reply(kind, res):
     return f"✅ 단어 카드 등록\n{data.get('word', '')}{pos} — {data.get('meaning') or '(뜻 없음)'}"
 
 
-def _register(body, post_backend):
-    """한 줄을 등록한다. (답장 문자열, 새 카드인지, note_id)를 돌려준다."""
-    kind, body = classify(body)
-    path, payload = (("/api/cards/sentence", {"sentence": body, "use_free_router": True}) if kind == "sentence"
-                     else ("/api/cards/vocab", {"word": body, "use_free_router": True}))
+def _register(body, post_backend, kind=None, extra=None):
+    """한 줄을 등록한다. (답장 문자열, 새 카드인지, note_id)를 돌려준다.
+
+    kind를 주면 문장부호 대신 그 종류로 넣는다. extra는 payload에 더할 필드 (뜻·해설·태그).
+    """
+    if kind is None:
+        kind, body = classify(body)
+    path, payload = (("/api/cards/sentence", {"sentence": body}) if kind == "sentence"
+                     else ("/api/cards/vocab", {"word": body}))
+    payload.update(extra or {})
+    payload["use_free_router"] = True
     try:
         res = post_backend(path, payload)
     except Exception as e:  # 한 줄의 실패가 봇 전체를 멈추지 않게
@@ -81,11 +98,65 @@ def _safe_call(fn, what):
         logger.exception("%s 실패", what)
 
 
-def handle_text(text, chat_id, allowed_chat_id, post_backend, on_added=None, history=None, undo=None):
-    """답장할 문자열을 돌려준다. 허락되지 않은 채팅이면 None (무시).
+class PendingChoices:
+    """버튼을 누르기 전의 한국어 → 영어 후보. 메모리에만 두고 오래된 것부터 버린다.
 
-    여러 줄이면 줄마다 따로 등록하고 답장 하나로 모은다 (최대 MAX_LINES줄).
-    새 카드가 하나라도 생기면 on_added()를 한 번 부른다 (AnkiWeb 동기화용). /undo는 undo()로 처리한다.
+    봇이 재시작되면 사라지고, 그때 누른 버튼은 '만료'로 답한다. 토큰은 무작위라
+    재시작 뒤 같은 토큰이 다른 후보를 가리키는 일이 없다.
+    """
+
+    def __init__(self, max_entries=50):
+        self.max_entries = max_entries
+        self._items = {}
+
+    def put(self, source, kind, candidates):
+        token = secrets.token_hex(4)
+        while token in self._items:
+            token = secrets.token_hex(4)
+        self._items[token] = {"source": source, "kind": kind, "candidates": list(candidates)}
+        while len(self._items) > self.max_entries:
+            self._items.pop(next(iter(self._items)))
+        return token
+
+    def get(self, token):
+        return self._items.get(token)
+
+    def take(self, token):
+        return self._items.pop(token, None)
+
+
+def _suggest(line, post_backend, pending):
+    """한국어 한 줄의 영어 후보를 받아 버튼 메시지(dict)를 만든다."""
+    kind, body = classify(line)
+    try:
+        res = post_backend("/api/cards/suggest", {"text": body, "kind": kind, "use_free_router": True})
+    except Exception as e:
+        logger.exception("영어 후보 생성 실패: %s", body)
+        return {"text": f"❌ 영어 후보 생성 실패 ({body}): {e}"}
+    candidates = [c for c in (res or {}).get("candidates") or [] if isinstance(c, dict) and c.get("en")]
+    if not (res or {}).get("success") or not candidates:
+        return {"text": f"❌ 영어 후보 생성 실패 ({body}): {(res or {}).get('error') or '후보 없음'}"}
+    kind = res.get("kind") or kind
+    token = pending.put(body, kind, candidates)
+    lines = [f"🔎 {body}"]
+    for i, c in enumerate(candidates, 1):
+        meaning = f" — {c['ko']}" if c.get("ko") else ""
+        note = f"\n   {c['note']}" if c.get("note") else ""
+        lines.append(f"{i}. {c['en']}{meaning}{note}")
+    lines.append(f"\n등록할 {'문장' if kind == 'sentence' else '표현'}을 고르세요.")
+    keyboard = [[{"text": f"{i}. {c['en']}"[:60], "callback_data": f"ko:{token}:{i - 1}"}]
+                for i, c in enumerate(candidates, 1)]
+    keyboard.append([{"text": "취소", "callback_data": f"ko:{token}:x"}])
+    return {"text": "\n".join(lines), "reply_markup": {"inline_keyboard": keyboard}}
+
+
+def handle_message(text, chat_id, allowed_chat_id, post_backend, on_added=None, history=None, undo=None,
+                   pending=None):
+    """보낼 메시지 목록 [{"text", "reply_markup"?}]을 돌려준다. 허락되지 않은 채팅이면 None (무시).
+
+    여러 줄이면 영어 줄은 줄마다 등록해 답장 하나로 모으고 (최대 MAX_LINES줄), 한글이 든 줄은
+    줄마다 후보 버튼 메시지를 따로 보낸다. 새 카드가 하나라도 생기면 on_added()를 한 번 부른다
+    (AnkiWeb 동기화용). /undo는 undo()로 처리한다.
     """
     if chat_id != allowed_chat_id:
         logger.warning("허락되지 않은 채팅 %s 무시", chat_id)
@@ -95,16 +166,21 @@ def handle_text(text, chat_id, allowed_chat_id, post_backend, on_added=None, his
         reply = undo()
         if reply.startswith("🗑"):
             _safe_call(on_added, "삭제 후 동기화")
-        return reply
+        return [{"text": reply}]
     lines = [l.strip() for l in stripped.splitlines() if l.strip()]
     # /start 같은 텔레그램 명령은 카드로 만들지 않는다
     if not lines or lines[0].startswith("/"):
-        return USAGE
+        return [{"text": USAGE}]
     if len(lines) > MAX_LINES:
-        return f"한 번에 {MAX_LINES}줄까지 보낼 수 있어요 ({len(lines)}줄 받음). 나눠서 보내 주세요."
+        return [{"text": f"한 번에 {MAX_LINES}줄까지 보낼 수 있어요 ({len(lines)}줄 받음). 나눠서 보내 주세요."}]
 
-    replies, added = [], 0
+    if pending is None:
+        pending = PendingChoices()
+    replies, choices, added = [], [], 0
     for line in lines:
+        if is_korean(line):
+            choices.append(_suggest(line, post_backend, pending))
+            continue
         reply, created, note_id = _register(line, post_backend)
         replies.append(reply)
         if created:
@@ -113,9 +189,53 @@ def handle_text(text, chat_id, allowed_chat_id, post_backend, on_added=None, his
                 history.push(note_id, line)
     if added:
         _safe_call(on_added, "등록 후 처리")
-    if len(lines) == 1:
-        return replies[0]
-    return f"📥 {len(lines)}줄 처리 (새 카드 {added}장)\n\n" + "\n\n".join(replies)
+    out = []
+    if len(replies) == 1:
+        out.append({"text": replies[0]})
+    elif replies:
+        out.append({"text": f"📥 {len(replies)}줄 처리 (새 카드 {added}장)\n\n" + "\n\n".join(replies)})
+    return out + choices
+
+
+def handle_text(text, chat_id, allowed_chat_id, post_backend, on_added=None, history=None, undo=None,
+                pending=None):
+    """handle_message의 답장 글자만 이어 붙여 돌려준다. 허락되지 않은 채팅이면 None."""
+    msgs = handle_message(text, chat_id, allowed_chat_id, post_backend, on_added, history, undo, pending)
+    return None if msgs is None else "\n\n".join(m["text"] for m in msgs)
+
+
+def handle_callback(data, chat_id, allowed_chat_id, post_backend, pending, on_added=None, history=None):
+    """후보 버튼을 눌렀을 때. 결과 문자열을 돌려준다 (원래 메시지를 이걸로 고친다). 다른 채팅이면 None.
+
+    누른 후보는 목록에서 빼서 두 번 눌러도 한 번만 등록한다.
+    """
+    if chat_id != allowed_chat_id:
+        logger.warning("허락되지 않은 채팅 %s의 버튼 무시", chat_id)
+        return None
+    parts = (data or "").split(":")
+    if len(parts) != 3 or parts[0] != "ko":
+        return EXPIRED
+    _, token, choice = parts
+    entry = pending.get(token)
+    if entry is None:
+        return EXPIRED
+    if choice == "x":
+        pending.take(token)
+        return f"취소했어요: {entry['source']}"
+    if not choice.isdigit() or int(choice) >= len(entry["candidates"]):
+        return EXPIRED
+    pending.take(token)
+    cand = entry["candidates"][int(choice)]
+    if entry["kind"] == "sentence":
+        extra = {"translation": entry["source"], "tags": [KO_TAG]}
+    else:
+        extra = {"meaning": cand.get("ko") or entry["source"], "tags": [KO_TAG]}
+    reply, created, note_id = _register(cand["en"], post_backend, kind=entry["kind"], extra=extra)
+    if created:
+        if history is not None and note_id:
+            history.push(note_id, cand["en"])
+        _safe_call(on_added, "등록 후 처리")
+    return f"{reply}\n← {entry['source']}"
 
 
 class AddedHistory:
@@ -187,22 +307,54 @@ class AnkiForUndo:
         LinkManager.remove_note(note_id)
 
 
-def process_updates(updates, allowed_chat_id, post_backend, send, on_added=None, history=None, undo=None):
-    """업데이트 묶음을 처리하고 다음 offset을 돌려준다. 실패한 메시지도 건너뛴다 (재처리 반복 방지)."""
+def _quietly(fn, what, *args):
+    if not fn:
+        return
+    try:
+        fn(*args)
+    except Exception as e:
+        # 예외 메시지에 토큰이 든 URL이 담길 수 있어 종류만 남긴다
+        logger.warning("%s 실패: %s", what, type(e).__name__)
+
+
+def _process_callback(cq, allowed_chat_id, post_backend, on_added, history, pending, answer_callback,
+                      edit_message):
+    # 버튼의 로딩 표시를 멈추려면 어느 채팅이든 응답해야 한다. 등록은 오래 걸리니 먼저 답한다.
+    _quietly(answer_callback, "버튼 응답", cq.get("id"), "처리 중…")
+    msg = cq.get("message") or {}
+    chat_id = (msg.get("chat") or {}).get("id")
+    if chat_id is None or pending is None:
+        return
+    result = handle_callback(cq.get("data"), chat_id, allowed_chat_id, post_backend, pending, on_added, history)
+    if result is not None:
+        _quietly(edit_message, "메시지 수정", chat_id, msg.get("message_id"), result)
+
+
+def process_updates(updates, allowed_chat_id, post_backend, send, on_added=None, history=None, undo=None,
+                    pending=None, answer_callback=None, edit_message=None):
+    """업데이트 묶음을 처리하고 다음 offset을 돌려준다. 실패한 메시지도 건너뛴다 (재처리 반복 방지).
+
+    send(chat_id, text[, reply_markup=...]), answer_callback(callback_id, text),
+    edit_message(chat_id, message_id, text). 버튼(callback_query)은 결과로 원래 메시지를 고친다.
+    """
     offset = None
     for upd in updates:
         offset = upd["update_id"] + 1
+        if upd.get("callback_query"):
+            _process_callback(upd["callback_query"], allowed_chat_id, post_backend, on_added, history, pending,
+                              answer_callback, edit_message)
+            continue
         msg = upd.get("message") or {}
         text = msg.get("text")
         chat_id = (msg.get("chat") or {}).get("id")
         if text is None or chat_id is None:
             continue
-        reply = handle_text(text, chat_id, allowed_chat_id, post_backend, on_added, history, undo)
-        if reply is not None:
+        msgs = handle_message(text, chat_id, allowed_chat_id, post_backend, on_added, history, undo, pending)
+        for m in msgs or []:
+            kw = {"reply_markup": m["reply_markup"]} if m.get("reply_markup") else {}
             try:
-                send(chat_id, reply)
+                send(chat_id, m["text"], **kw)
             except Exception as e:
-                # 예외 메시지에 토큰이 든 URL이 담길 수 있어 종류만 남긴다
                 logger.warning("답장 전송 실패: %s", type(e).__name__)
     return offset
 
@@ -225,8 +377,20 @@ def run(token, allowed_chat_id):
     api = f"https://api.telegram.org/bot{token}"
     session = requests.Session()
 
-    def send(chat_id, text):
-        session.post(f"{api}/sendMessage", json={"chat_id": chat_id, "text": text}, timeout=30)
+    def send(chat_id, text, reply_markup=None):
+        body = {"chat_id": chat_id, "text": text}
+        if reply_markup:
+            body["reply_markup"] = reply_markup
+        session.post(f"{api}/sendMessage", json=body, timeout=30)
+
+    def answer_callback(callback_id, text):
+        session.post(f"{api}/answerCallbackQuery", json={"callback_query_id": callback_id, "text": text},
+                     timeout=30)
+
+    def edit_message(chat_id, message_id, text):
+        # 버튼을 지워 다시 누를 수 없게 한다 (reply_markup을 빼면 키보드가 사라진다)
+        session.post(f"{api}/editMessageText",
+                     json={"chat_id": chat_id, "message_id": message_id, "text": text}, timeout=30)
 
     notify = anki_sync.telegram_notifier()
 
@@ -236,6 +400,7 @@ def run(token, allowed_chat_id):
                          args=(anki_sync.anki_connect_sync, notify), daemon=True).start()
 
     history = AddedHistory(HISTORY_PATH)
+    pending = PendingChoices()
     undo = lambda: undo_last(history, AnkiForUndo, datetime.datetime.now(datetime.timezone.utc))
 
     offset = None
@@ -243,7 +408,7 @@ def run(token, allowed_chat_id):
     while True:
         try:
             r = session.get(f"{api}/getUpdates",
-                            params={"timeout": _POLL_TIMEOUT_SEC, "offset": offset, "allowed_updates": '["message"]'},
+                            params={"timeout": _POLL_TIMEOUT_SEC, "offset": offset, "allowed_updates": '["message", "callback_query"]'},
                             timeout=_POLL_TIMEOUT_SEC + 10)
             updates = r.json().get("result", [])
         except Exception as e:
@@ -252,7 +417,7 @@ def run(token, allowed_chat_id):
             time.sleep(5)
             continue
         new_offset = process_updates(updates, allowed_chat_id, _post_backend, send, sync_in_background,
-                                     history, undo)
+                                     history, undo, pending, answer_callback, edit_message)
         if new_offset is not None:
             offset = new_offset
 

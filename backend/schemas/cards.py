@@ -67,6 +67,24 @@ class KnowledgeCreateRequest(BaseModel):
     source: Optional[str] = ""         # 출처 (자료명 p.N)
     tags: List[str] = Field(default_factory=list)
 
+class SuggestRequest(BaseModel):
+    """한국어 → 영어 표현 후보 요청 (텔레그램 봇). kind를 비우면 끝 문장부호로 정한다."""
+    text: str
+    kind: Optional[str] = None         # "vocab" | "sentence"
+    use_free_router: bool = True
+
+class SuggestCandidate(BaseModel):
+    en: str                            # 영어 표현 (카드 앞면이 된다)
+    ko: str = ""                       # 이 표현의 한국어 뜻 (단어 카드 '뜻')
+    note: str = ""                     # 쓰임·뉘앙스 한 줄 (고를 때만 보여준다)
+
+class SuggestResponse(BaseModel):
+    success: bool
+    kind: str = "vocab"
+    source: str = ""
+    candidates: List[SuggestCandidate] = Field(default_factory=list)
+    error: Optional[str] = None
+
 class CardResponse(BaseModel):
     success: bool
     note_id: Optional[int] = None

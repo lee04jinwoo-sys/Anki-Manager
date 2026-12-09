@@ -4,7 +4,7 @@ from backend.schemas.cards import (
     CardStatusResponse,
     SentenceCreateRequest, SentenceBulkCreateRequest,
     VocabCreateRequest, VocabBulkCreateRequest, GrammarCreateRequest, KnowledgeCreateRequest,
-    CardResponse, BulkCardResponse
+    CardResponse, BulkCardResponse, SuggestRequest, SuggestResponse
 )
 from backend.services import card_service
 
@@ -42,6 +42,15 @@ def bulk_add_sentences(req: SentenceBulkCreateRequest) -> BulkCardResponse:
     res = card_service.create_bulk_sentences(req)
     if not res.success:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=res.error or "Failed to bulk add sentence cards")
+    return res
+
+
+@router.post("/suggest", response_model=SuggestResponse)
+def suggest_english(req: SuggestRequest) -> SuggestResponse:
+    """한국어 → 영어 표현 후보 1~3개 (텔레그램 봇이 버튼으로 보여준다). 카드는 만들지 않는다."""
+    res = card_service.suggest_english(req)
+    if not res.success:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=res.error or "No suggestion")
     return res
 
 

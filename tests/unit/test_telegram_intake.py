@@ -330,3 +330,211 @@ def test_anki_for_undo_deletes_note_then_cleans_links(monkeypatch):
     ti.AnkiForUndo.delete(77)
 
     assert order == [("deleteNotes", {"notes": [77]}), ("remove_note", 77)]
+
+
+# --- 한국어 입력 → 영어 후보 버튼 (2026-12-08) ----------------------------------
+
+SUGGEST_VOCAB = {"success": True, "kind": "vocab", "source": "직렬 연결", "candidates": [
+    {"en": "series connection", "ko": "직렬 연결", "note": "회로에서 소자를 일렬로 잇는 것"},
+    {"en": "connect in series", "ko": "직렬로 연결하다", "note": "동사"},
+]}
+
+
+class KoBackend(RoutingBackend):
+    """/api/cards/suggest에는 정해진 후보를, 등록 경로에는 RoutingBackend 응답을 돌려준다."""
+    def __init__(self, suggest=SUGGEST_VOCAB, suggest_exc=None, **kw):
+        super().__init__(**kw)
+        self.suggest = suggest
+        self.suggest_exc = suggest_exc
+
+    def __call__(self, path, payload):
+        if path == "/api/cards/suggest":
+            self.calls.append((path, payload))
+            if self.suggest_exc:
+                raise self.suggest_exc
+            return self.suggest
+        return super().__call__(path, payload)
+
+
+def _buttons(msg):
+    return [b for row in msg["reply_markup"]["inline_keyboard"] for b in row]
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("직렬 연결", True), ("ATP 합성", True), ("회의 끝나고 연락할게.", True),
+    ("serendipity", False), ("No way!", False), ("café", False),
+])
+def test_is_korean(text, expected):
+    assert ti.is_korean(text) is expected
+
+
+def test_korean_line_asks_backend_for_candidates_and_shows_buttons():
+    backend = KoBackend()
+    pending = ti.PendingChoices()
+
+    msgs = ti.handle_message("직렬 연결", ALLOWED, ALLOWED, backend, pending=pending)
+
+    assert backend.calls == [("/api/cards/suggest",
+                              {"text": "직렬 연결", "kind": "vocab", "use_free_router": True})]
+    (msg,) = msgs
+    assert "series connection" in msg["text"] and "회로에서" in msg["text"]
+    labels = [b["text"] for b in _buttons(msg)]
+    assert any("series connection" in l for l in labels) and any("connect in series" in l for l in labels)
+    assert any("취소" in l for l in labels)
+    assert all(len(b["callback_data"].encode()) <= 64 for b in _buttons(msg))   # 텔레그램 제한
+
+
+def test_korean_sentence_is_sent_with_sentence_kind():
+    backend = KoBackend(suggest={"success": True, "kind": "sentence", "source": "끝나고 연락할게.",
+                                 "candidates": [{"en": "I'll call you after.", "ko": "끝나고 연락할게.", "note": ""}]})
+    ti.handle_message("끝나고 연락할게.", ALLOWED, ALLOWED, backend, pending=ti.PendingChoices())
+    assert backend.calls[0][1]["kind"] == "sentence"
+
+
+def _pick(backend, pending, msg, index, **kw):
+    data = _buttons(msg)[index]["callback_data"]
+    return ti.handle_callback(data, ALLOWED, ALLOWED, backend, pending, **kw)
+
+
+def test_picking_vocab_registers_it_with_chosen_meaning_and_tag(tmp_path):
+    backend = KoBackend()
+    pending = ti.PendingChoices()
+    history = ti.AddedHistory(tmp_path / "added.json")
+    added = []
+    (msg,) = ti.handle_message("직렬 연결", ALLOWED, ALLOWED, backend, pending=pending)
+
+    reply = _pick(backend, pending, msg, 1, on_added=lambda: added.append(1), history=history)
+
+    assert backend.calls[-1] == ("/api/cards/vocab", {"word": "connect in series", "meaning": "직렬로 연결하다",
+                                                      "tags": ["ko_input"], "use_free_router": True})
+    assert reply.startswith("✅") and "connect in series" in reply
+    assert added == [1]
+    assert [e["label"] for e in history.entries()] == ["connect in series"]   # /undo로 되돌릴 수 있다
+
+
+def test_picking_sentence_keeps_original_korean_as_translation():
+    backend = KoBackend(suggest={"success": True, "kind": "sentence", "source": "끝나고 연락할게",
+                                 "candidates": [{"en": "I'll call you after", "ko": "x", "note": ""}]})
+    pending = ti.PendingChoices()
+    (msg,) = ti.handle_message("끝나고 연락할게", ALLOWED, ALLOWED, backend, pending=pending)
+
+    _pick(backend, pending, msg, 0)
+
+    # 마침표가 없어도 문장 후보는 문장 카드로 간다
+    assert backend.calls[-1] == ("/api/cards/sentence", {"sentence": "I'll call you after",
+                                                         "translation": "끝나고 연락할게",
+                                                         "tags": ["ko_input"], "use_free_router": True})
+
+
+def test_second_tap_on_same_choice_does_not_register_twice():
+    backend = KoBackend()
+    pending = ti.PendingChoices()
+    (msg,) = ti.handle_message("직렬 연결", ALLOWED, ALLOWED, backend, pending=pending)
+    _pick(backend, pending, msg, 0)
+    n = len(backend.calls)
+
+    reply = _pick(backend, pending, msg, 1)
+
+    assert len(backend.calls) == n and "만료" in reply
+
+
+def test_cancel_registers_nothing():
+    backend = KoBackend()
+    pending = ti.PendingChoices()
+    (msg,) = ti.handle_message("직렬 연결", ALLOWED, ALLOWED, backend, pending=pending)
+    cancel = next(b["callback_data"] for b in _buttons(msg) if "취소" in b["text"])
+
+    reply = ti.handle_callback(cancel, ALLOWED, ALLOWED, backend, pending)
+
+    assert len(backend.calls) == 1 and "취소" in reply
+    assert "만료" in _pick(backend, pending, msg, 0)
+
+
+@pytest.mark.parametrize("data", ["ko:deadbeef:0", "ko:x", "garbage", "", "ko:deadbeef:9"])
+def test_unknown_or_malformed_callback_is_expired_without_backend(data):
+    backend = KoBackend()
+    reply = ti.handle_callback(data, ALLOWED, ALLOWED, backend, ti.PendingChoices())
+    assert backend.calls == [] and "만료" in reply
+
+
+def test_out_of_range_index_does_not_consume_choice():
+    backend = KoBackend()
+    pending = ti.PendingChoices()
+    (msg,) = ti.handle_message("직렬 연결", ALLOWED, ALLOWED, backend, pending=pending)
+    token = _buttons(msg)[0]["callback_data"].split(":")[1]
+    ti.handle_callback(f"ko:{token}:7", ALLOWED, ALLOWED, backend, pending)
+    assert _pick(backend, pending, msg, 0).startswith("✅")
+
+
+def test_callback_from_other_chat_is_ignored():
+    backend = KoBackend()
+    pending = ti.PendingChoices()
+    (msg,) = ti.handle_message("직렬 연결", ALLOWED, ALLOWED, backend, pending=pending)
+    data = _buttons(msg)[0]["callback_data"]
+    assert ti.handle_callback(data, 999, ALLOWED, backend, pending) is None
+    assert len(backend.calls) == 1
+
+
+@pytest.mark.parametrize("suggest, exc", [
+    ({"success": False, "error": "no candidates", "candidates": []}, None),
+    (None, ti.BackendError("LLM down")),
+])
+def test_suggest_failure_is_plain_error_without_buttons(suggest, exc):
+    backend = KoBackend(suggest=suggest, suggest_exc=exc)
+    (msg,) = ti.handle_message("직렬 연결", ALLOWED, ALLOWED, backend, pending=ti.PendingChoices())
+    assert "실패" in msg["text"] and "reply_markup" not in msg
+
+
+def test_mixed_lines_register_english_and_ask_for_each_korean_line():
+    backend = KoBackend()
+    added = []
+
+    msgs = ti.handle_message("serendipity\n직렬 연결\nNo way!", ALLOWED, ALLOWED, backend,
+                             on_added=lambda: added.append(1), pending=ti.PendingChoices())
+
+    assert [p for p, _ in backend.calls] == ["/api/cards/vocab", "/api/cards/suggest", "/api/cards/sentence"]
+    assert len(msgs) == 2
+    assert "serendipity" in msgs[0]["text"] and "No way!" in msgs[0]["text"] and "reply_markup" not in msgs[0]
+    assert "reply_markup" in msgs[1]
+    assert added == [1]
+
+
+def test_pending_choices_are_capped():
+    pending = ti.PendingChoices(max_entries=3)
+    tokens = [pending.put("k", "vocab", [{"en": "x", "ko": "", "note": ""}]) for _ in range(5)]
+    assert pending.take(tokens[0]) is None and pending.take(tokens[1]) is None
+    assert pending.take(tokens[4]) is not None
+
+
+def test_process_updates_handles_callback_query():
+    backend = KoBackend()
+    pending = ti.PendingChoices()
+    sent, answered, edited = [], [], []
+
+    ti.process_updates([_update(30, "직렬 연결")], ALLOWED, backend,
+                       lambda chat_id, text, **kw: sent.append((text, kw)), pending=pending)
+    (text, kw) = sent[0]
+    data = kw["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
+
+    cq = {"update_id": 31, "callback_query": {"id": "cb1", "data": data,
+                                              "message": {"message_id": 77, "chat": {"id": ALLOWED}}}}
+    offset = ti.process_updates([cq], ALLOWED, backend, lambda *a, **k: sent.append(a), pending=pending,
+                                answer_callback=lambda cid, t: answered.append(cid),
+                                edit_message=lambda chat_id, mid, t: edited.append((chat_id, mid, t)))
+
+    assert offset == 32
+    assert answered == ["cb1"]
+    assert edited and edited[-1][:2] == (ALLOWED, 77) and "series connection" in edited[-1][2]
+    assert backend.calls[-1][0] == "/api/cards/vocab"
+    assert len(sent) == 1                       # 결과는 원래 메시지를 고쳐서 보여준다
+
+
+def test_callback_from_other_chat_is_answered_but_not_processed():
+    backend = KoBackend()
+    answered, edited = [], []
+    cq = {"update_id": 40, "callback_query": {"id": "cb2", "data": "ko:abc:0",
+                                              "message": {"message_id": 1, "chat": {"id": 999}}}}
+    ti.process_updates([cq], ALLOWED, backend, lambda *a, **k: None, pending=ti.PendingChoices(),
+                       answer_callback=lambda cid, t: answered.append(cid),
+                       edit_message=lambda *a: edited.append(a))
+    assert backend.calls == [] and edited == []

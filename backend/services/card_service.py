@@ -22,7 +22,8 @@ from core.link_manager import LinkManager
 from backend.schemas.cards import (
     SentenceCreateRequest, SentenceBulkCreateRequest,
     VocabCreateRequest, VocabBulkCreateRequest, GrammarCreateRequest, KnowledgeCreateRequest,
-    CardResponse, BulkCardResponse, CardStatusResponse
+    CardResponse, BulkCardResponse, CardStatusResponse,
+    SuggestRequest, SuggestCandidate, SuggestResponse,
 )
 
 logger = logging.getLogger("CardService")
@@ -283,6 +284,66 @@ def create_bulk_sentences(req: SentenceBulkCreateRequest) -> BulkCardResponse:
             error="; ".join(chunk_errors),
         )
     return BulkCardResponse(success=True, count=total_success_count, total=len(req.items), skipped=total_skipped)
+
+
+_HANGUL = re.compile(r"[\uac00-\ud7a3\u3131-\u318e]")
+SUGGEST_MAX_CANDIDATES = 3
+SUGGEST_SYS_INSTRUCT = (
+    "당신은 한국인 영어 학습자를 돕는 원어민 영어 코치입니다. JSON으로만 응답하세요. "
+    "한국어 표현을 원어민이 실제로 쓰는 자연스러운 영어로 옮기고, 직역투·콩글리시는 피합니다."
+)
+
+
+def _suggest_prompt(text: str, kind: str) -> str:
+    if kind == "sentence":
+        target = ("아래 한국어 문장을 원어민이 실제로 말할 자연스러운 영어 문장으로 옮기세요. "
+                  "말투·격식이 다른 버전이 있으면 서로 다른 후보로 주세요.")
+    else:
+        target = ("아래 한국어 단어·표현에 해당하는 영어 표현을 주세요. 전문 용어면 그 분야의 표준 용어를 "
+                  "먼저 주고, 명사형·동사구처럼 실제로 쓰이는 형태가 여럿이면 각각 후보로 주세요. "
+                  "목적어 자리는 sb/sth 대신 A, B로 씁니다.")
+    return (
+        f"{target}\n"
+        f"후보는 1~{SUGGEST_MAX_CANDIDATES}개, 가장 자연스럽고 흔한 것부터.\n"
+        '반환 형식: {"candidates": [{"en": "<영어>", "ko": "<그 영어의 한국어 뜻>", '
+        '"note": "<쓰임·뉘앙스 한 줄, 한국어>"}]}\n\n'
+        f"[한국어]: {text}"
+    )
+
+
+def suggest_english(req: SuggestRequest) -> SuggestResponse:
+    """한국어 입력에 맞는 영어 표현 후보를 1~3개 돌려준다. 카드는 만들지 않는다 (사용자가 고른 뒤 등록)."""
+    text = (req.text or "").strip()
+    kind = req.kind if req.kind in ("vocab", "sentence") else (
+        "sentence" if text.endswith((".", "?", "!")) else "vocab")
+    if not text or not _HANGUL.search(text):
+        return SuggestResponse(success=False, kind=kind, source=text, error="한국어가 들어 있지 않습니다")
+
+    try:
+        completer = NoteCompleter(use_router=req.use_free_router)
+        res = completer._generate(_suggest_prompt(text, kind), sys_instruct=SUGGEST_SYS_INSTRUCT)
+    except Exception as e:
+        logger.warning(f"English suggestion failed: {e}")
+        return SuggestResponse(success=False, kind=kind, source=text, error=f"후보 생성 실패: {e}")
+
+    raw = res.get("candidates") if isinstance(res, dict) else None
+    candidates: List[SuggestCandidate] = []
+    seen = set()
+    for item in raw if isinstance(raw, list) else []:
+        if not isinstance(item, dict):
+            continue
+        en = " ".join(str(item.get("en") or "").split())
+        if not en or _HANGUL.search(en) or en.lower() in seen:
+            continue
+        seen.add(en.lower())
+        candidates.append(SuggestCandidate(en=en, ko=str(item.get("ko") or "").strip(),
+                                           note=str(item.get("note") or "").strip()))
+        if len(candidates) == SUGGEST_MAX_CANDIDATES:
+            break
+
+    if not candidates:
+        return SuggestResponse(success=False, kind=kind, source=text, error="쓸 만한 영어 후보를 받지 못했습니다")
+    return SuggestResponse(success=True, kind=kind, source=text, candidates=candidates)
 
 
 def create_vocab_card(req: VocabCreateRequest) -> CardResponse:
