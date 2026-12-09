@@ -12,7 +12,7 @@ from typing import List, Dict, Any, Optional
 import gtts
 from config import (
     ANKI_URL, DECK_SENTENCE, MODEL_SENTENCE, DECK_VOCAB, MODEL_VOCAB, DECK_GRAMMAR, MODEL_GRAMMAR,
-    DECK_KNOWLEDGE, MODEL_KNOWLEDGE,
+    DECK_KNOWLEDGE, MODEL_KNOWLEDGE, DECK_ZH_VOCAB, MODEL_ZH_VOCAB, NOTE_COMPLETOR_ZH_SYS_INSTRUCT,
     AUDIO_ADDER_MAX_WORKERS, NOTE_TYPES_CONFIG
 )
 from integrations.anki_connect import AnkiConnector
@@ -23,7 +23,7 @@ from backend.schemas.cards import (
     SentenceCreateRequest, SentenceBulkCreateRequest,
     VocabCreateRequest, VocabBulkCreateRequest, GrammarCreateRequest, KnowledgeCreateRequest,
     CardResponse, BulkCardResponse, CardStatusResponse,
-    SuggestRequest, SuggestCandidate, SuggestResponse,
+    SuggestRequest, SuggestCandidate, SuggestResponse, ZhVocabCreateRequest,
 )
 
 logger = logging.getLogger("CardService")
@@ -287,11 +287,23 @@ def create_bulk_sentences(req: SentenceBulkCreateRequest) -> BulkCardResponse:
 
 
 _HANGUL = re.compile(r"[\uac00-\ud7a3\u3131-\u318e]")
+_HANZI = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]")
 SUGGEST_MAX_CANDIDATES = 3
 SUGGEST_SYS_INSTRUCT = (
     "당신은 한국인 영어 학습자를 돕는 원어민 영어 코치입니다. JSON으로만 응답하세요. "
     "한국어 표현을 원어민이 실제로 쓰는 자연스러운 영어로 옮기고, 직역투·콩글리시는 피합니다."
 )
+
+
+def _suggest_prompt_zh(text: str) -> str:
+    return (
+        "아래 한국어 단어·표현에 해당하는 중국어(보통화) 표현을 간체자로 주세요. 전문 용어면 그 분야의 "
+        "표준 용어를 먼저 주고, 중국인이 실제로 쓰는 말이 여럿이면 각각 후보로 주세요.\n"
+        f"후보는 1~{SUGGEST_MAX_CANDIDATES}개, 가장 자연스럽고 흔한 것부터. 병음은 성조 부호 포함 소문자.\n"
+        '반환 형식: {"candidates": [{"zh": "<간체>", "pinyin": "<병음>", "ko": "<그 중국어의 한국어 뜻>", '
+        '"note": "<쓰임·뉘앙스 한 줄, 한국어>"}]}\n\n'
+        f"[한국어]: {text}"
+    )
 
 
 def _suggest_prompt(text: str, kind: str) -> str:
@@ -312,19 +324,30 @@ def _suggest_prompt(text: str, kind: str) -> str:
 
 
 def suggest_english(req: SuggestRequest) -> SuggestResponse:
-    """한국어 입력에 맞는 영어 표현 후보를 1~3개 돌려준다. 카드는 만들지 않는다 (사용자가 고른 뒤 등록)."""
+    """한국어 입력에 맞는 영어(lang=en) 또는 중국어(lang=zh) 표현 후보를 1~3개 돌려준다.
+
+    카드는 만들지 않는다 (사용자가 고른 뒤 등록). 중국어는 아직 단어 후보만 만든다.
+    """
     text = (req.text or "").strip()
-    kind = req.kind if req.kind in ("vocab", "sentence") else (
-        "sentence" if text.endswith((".", "?", "!")) else "vocab")
+    lang = "zh" if req.lang == "zh" else "en"
+    if lang == "zh":
+        kind = "vocab"
+    else:
+        kind = req.kind if req.kind in ("vocab", "sentence") else (
+            "sentence" if text.endswith((".", "?", "!")) else "vocab")
+    fail = lambda msg: SuggestResponse(success=False, lang=lang, kind=kind, source=text, error=msg)
     if not text or not _HANGUL.search(text):
-        return SuggestResponse(success=False, kind=kind, source=text, error="한국어가 들어 있지 않습니다")
+        return fail("한국어가 들어 있지 않습니다")
 
     try:
         completer = NoteCompleter(use_router=req.use_free_router)
-        res = completer._generate(_suggest_prompt(text, kind), sys_instruct=SUGGEST_SYS_INSTRUCT)
+        if lang == "zh":
+            res = completer._generate(_suggest_prompt_zh(text), sys_instruct=NOTE_COMPLETOR_ZH_SYS_INSTRUCT)
+        else:
+            res = completer._generate(_suggest_prompt(text, kind), sys_instruct=SUGGEST_SYS_INSTRUCT)
     except Exception as e:
-        logger.warning(f"English suggestion failed: {e}")
-        return SuggestResponse(success=False, kind=kind, source=text, error=f"후보 생성 실패: {e}")
+        logger.warning(f"Suggestion ({lang}) failed: {e}")
+        return fail(f"후보 생성 실패: {e}")
 
     raw = res.get("candidates") if isinstance(res, dict) else None
     candidates: List[SuggestCandidate] = []
@@ -332,18 +355,75 @@ def suggest_english(req: SuggestRequest) -> SuggestResponse:
     for item in raw if isinstance(raw, list) else []:
         if not isinstance(item, dict):
             continue
-        en = " ".join(str(item.get("en") or "").split())
-        if not en or _HANGUL.search(en) or en.lower() in seen:
-            continue
-        seen.add(en.lower())
-        candidates.append(SuggestCandidate(en=en, ko=str(item.get("ko") or "").strip(),
-                                           note=str(item.get("note") or "").strip()))
+        ko = str(item.get("ko") or "").strip()
+        note = str(item.get("note") or "").strip()
+        if lang == "zh":
+            zh = "".join(str(item.get("zh") or "").split())
+            if not zh or not _HANZI.search(zh) or _HANGUL.search(zh) or re.search(r"[A-Za-z]", zh) or zh in seen:
+                continue
+            seen.add(zh)
+            candidates.append(SuggestCandidate(zh=zh, pinyin=str(item.get("pinyin") or "").strip(), ko=ko, note=note))
+        else:
+            en = " ".join(str(item.get("en") or "").split())
+            if not en or _HANGUL.search(en) or en.lower() in seen:
+                continue
+            seen.add(en.lower())
+            candidates.append(SuggestCandidate(en=en, ko=ko, note=note))
         if len(candidates) == SUGGEST_MAX_CANDIDATES:
             break
 
     if not candidates:
-        return SuggestResponse(success=False, kind=kind, source=text, error="쓸 만한 영어 후보를 받지 못했습니다")
-    return SuggestResponse(success=True, kind=kind, source=text, candidates=candidates)
+        return fail(f"쓸 만한 {'중국어' if lang == 'zh' else '영어'} 후보를 받지 못했습니다")
+    return SuggestResponse(success=True, lang=lang, kind=kind, source=text, candidates=candidates)
+
+
+_ZH_VOCAB_FIELDS = ("뜻", "한어병음", "품사", "예문")
+
+
+def create_zh_vocab_card(req: ZhVocabCreateRequest) -> CardResponse:
+    """중국어 단어 카드. 주어진 필드는 그대로 두고, 빈 뜻·병음·품사·예문만 중국어 지침으로 채운다."""
+    word = "".join((req.word or "").split())
+    if not word or not _HANZI.search(word):
+        return CardResponse(success=False, error="중국어(한자) 단어가 아닙니다")
+
+    fields = {"단어": word, "뜻": (req.meaning or "").strip(), "한어병음": (req.pinyin or "").strip(),
+              "품사": (req.pos or "").strip(), "예문": (req.example or "").strip()}
+    missing = [f for f in _ZH_VOCAB_FIELDS if not fields[f]]
+    if req.auto_enrich and missing:
+        try:
+            completer = NoteCompleter(use_router=req.use_free_router)
+            filled = completer.complete_fields(MODEL_ZH_VOCAB, word, dict(fields), missing) or {}
+            for f in missing:
+                if isinstance(filled.get(f), str) and filled[f].strip():
+                    fields[f] = filled[f].strip()
+        except Exception as e:
+            logger.warning(f"Chinese vocab enrichment failed: {e}")
+
+    try:
+        note_id = AnkiConnector.add_note(
+            deck_name=DECK_ZH_VOCAB,
+            model_name=MODEL_ZH_VOCAB,
+            fields={**fields, "소리": ""},
+            tags=list(dict.fromkeys(t.strip() for t in req.tags if t.strip())),
+            options={"allowDuplicate": False},
+        )
+    except Exception as e:
+        if "duplicate" in str(e).lower():
+            return CardResponse(success=True, duplicate=True, error="이미 Anki에 등록된 중국어 단어입니다",
+                                data={"word": word})
+        logger.error(f"Error creating Chinese vocab card: {e}")
+        return CardResponse(success=False, error=str(e))
+
+    # 한자가 들어 있으면 중국어 Chirp3-HD로 읽는다 (generate_sentence_audio)
+    if req.generate_audio and note_id:
+        queue_background_audio(note_id, word, is_sentence=True)
+    try:
+        LinkManager.index_single_vocab(note_id, word, fields["뜻"], fields["품사"], lang="zh")
+    except Exception as link_err:
+        logger.warning(f"Incremental zh vocab link indexing warning: {link_err}")
+    return CardResponse(success=True, note_id=note_id,
+                        data={"word": word, "meaning": fields["뜻"], "pinyin": fields["한어병음"],
+                              "pos": fields["품사"]})
 
 
 def create_vocab_card(req: VocabCreateRequest) -> CardResponse:

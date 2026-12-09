@@ -4,7 +4,8 @@ from backend.schemas.cards import (
     CardStatusResponse,
     SentenceCreateRequest, SentenceBulkCreateRequest,
     VocabCreateRequest, VocabBulkCreateRequest, GrammarCreateRequest, KnowledgeCreateRequest,
-    CardResponse, BulkCardResponse, SuggestRequest, SuggestResponse
+    CardResponse, BulkCardResponse, SuggestRequest, SuggestResponse,
+    ZhVocabCreateRequest,
 )
 from backend.services import card_service
 
@@ -51,6 +52,15 @@ def suggest_english(req: SuggestRequest) -> SuggestResponse:
     res = card_service.suggest_english(req)
     if not res.success:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=res.error or "No suggestion")
+    return res
+
+
+@router.post("/zh/vocab", response_model=CardResponse)
+def add_zh_vocab(req: ZhVocabCreateRequest) -> CardResponse:
+    """중국어 단어 카드 등록 (빈 뜻·병음·품사·예문 보강, 중국어 TTS, zh 링크 색인)"""
+    res = card_service.create_zh_vocab_card(req)
+    if not res.success and not res.duplicate:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=res.error or "Failed to add Chinese vocab card")
     return res
 
 

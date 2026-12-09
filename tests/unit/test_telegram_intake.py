@@ -538,3 +538,115 @@ def test_callback_from_other_chat_is_answered_but_not_processed():
                        answer_callback=lambda cid, t: answered.append(cid),
                        edit_message=lambda *a: edited.append(a))
     assert backend.calls == [] and edited == []
+
+
+# --- 중국어: /zh 한국어 → 후보 버튼, 한자 → 바로 등록 (2026-12-08) ------------------
+
+SUGGEST_ZH = {"success": True, "lang": "zh", "kind": "vocab", "source": "직렬 연결", "candidates": [
+    {"zh": "串联", "pinyin": "chuànlián", "ko": "직렬 연결", "note": "전기 회로 표준 용어"},
+    {"zh": "串连", "pinyin": "chuànlián", "ko": "줄줄이 잇다", "note": ""},
+]}
+
+
+class ZhBackend(KoBackend):
+    def __init__(self, suggest=SUGGEST_ZH, **kw):
+        super().__init__(suggest=suggest, **kw)
+
+    def __call__(self, path, payload):
+        if path == "/api/cards/zh/vocab":
+            self.calls.append((path, payload))
+            word = payload["word"]
+            if word in self.duplicate_words:
+                return {"success": True, "duplicate": True, "data": {"word": word}}
+            self.next_id += 1
+            return {"success": True, "note_id": self.next_id,
+                    "data": {"word": word, "meaning": payload.get("meaning") or "뜻",
+                             "pinyin": payload.get("pinyin") or "pīnyīn", "pos": "동사"}}
+        return super().__call__(path, payload)
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("串联", True), ("你好吗", True), ("直列 연결", False), ("직렬 연결", False), ("series", False),
+])
+def test_is_chinese_means_hanzi_without_hangul(text, expected):
+    assert ti.is_chinese(text) is expected
+
+
+def test_hanzi_line_is_registered_as_chinese_vocab_directly(tmp_path):
+    backend = ZhBackend()
+    history = ti.AddedHistory(tmp_path / "added.json")
+    added = []
+
+    reply = ti.handle_text("串联", ALLOWED, ALLOWED, backend, on_added=lambda: added.append(1), history=history)
+
+    assert backend.calls == [("/api/cards/zh/vocab", {"word": "串联", "use_free_router": True})]
+    assert reply.startswith("✅") and "중국어" in reply and "串联" in reply and "pīnyīn" in reply
+    assert added == [1] and [e["label"] for e in history.entries()] == ["串联"]
+
+
+def test_zh_command_with_korean_shows_chinese_candidates():
+    backend = ZhBackend()
+    pending = ti.PendingChoices()
+
+    (msg,) = ti.handle_message("/zh 직렬 연결", ALLOWED, ALLOWED, backend, pending=pending)
+
+    assert backend.calls == [("/api/cards/suggest",
+                              {"text": "직렬 연결", "kind": "vocab", "lang": "zh", "use_free_router": True})]
+    assert "串联" in msg["text"] and "chuànlián" in msg["text"] and "전기 회로" in msg["text"]
+    labels = [b["text"] for b in _buttons(msg)]
+    assert any("串联" in l for l in labels) and any("취소" in l for l in labels)
+
+
+def test_picking_chinese_candidate_registers_chinese_vocab(tmp_path):
+    backend = ZhBackend()
+    pending = ti.PendingChoices()
+    history = ti.AddedHistory(tmp_path / "added.json")
+    (msg,) = ti.handle_message("/zh 직렬 연결", ALLOWED, ALLOWED, backend, pending=pending)
+
+    reply = _pick(backend, pending, msg, 0, history=history)
+
+    assert backend.calls[-1] == ("/api/cards/zh/vocab", {"word": "串联", "meaning": "직렬 연결",
+                                                          "pinyin": "chuànlián", "tags": ["ko_input"],
+                                                          "use_free_router": True})
+    assert reply.startswith("✅") and "串联" in reply
+    assert [e["label"] for e in history.entries()] == ["串联"]
+
+
+def test_zh_command_with_hanzi_registers_directly():
+    backend = ZhBackend()
+    ti.handle_message("/zh 串联", ALLOWED, ALLOWED, backend, pending=ti.PendingChoices())
+    assert backend.calls == [("/api/cards/zh/vocab", {"word": "串联", "use_free_router": True})]
+
+
+def test_zh_command_applies_to_every_line():
+    backend = ZhBackend()
+    msgs = ti.handle_message("/zh 직렬 연결\n병렬 연결\n并联", ALLOWED, ALLOWED, backend,
+                             pending=ti.PendingChoices())
+    assert [(p, pl.get("lang")) for p, pl in backend.calls] == [
+        ("/api/cards/suggest", "zh"), ("/api/cards/suggest", "zh"), ("/api/cards/zh/vocab", None)]
+    assert len(msgs) == 3
+
+
+@pytest.mark.parametrize("text", ["/zh", "/zh   ", "/zh@ankimanager_bot"])
+def test_bare_zh_command_explains_usage_without_backend(text):
+    backend = ZhBackend()
+    (msg,) = ti.handle_message(text, ALLOWED, ALLOWED, backend, pending=ti.PendingChoices())
+    assert backend.calls == [] and "/zh" in msg["text"]
+
+
+def test_zh_command_with_english_word_is_refused():
+    backend = ZhBackend()
+    (msg,) = ti.handle_message("/zh series", ALLOWED, ALLOWED, backend, pending=ti.PendingChoices())
+    assert backend.calls == [] and "한국어" in msg["text"]
+
+
+def test_korean_without_zh_still_goes_to_english():
+    backend = ZhBackend(suggest=SUGGEST_VOCAB)
+    ti.handle_message("직렬 연결", ALLOWED, ALLOWED, backend, pending=ti.PendingChoices())
+    assert backend.calls[0][1].get("lang") in (None, "en")
+
+
+def test_chinese_duplicate_is_reported():
+    backend = ZhBackend(duplicate_words={"串联"})
+    reply = ti.handle_text("串联", ALLOWED, ALLOWED, backend)
+    assert "이미" in reply

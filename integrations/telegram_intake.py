@@ -1,7 +1,8 @@
 """텔레그램으로 보낸 단어·문장을 Anki 카드로 등록하고 결과를 답장한다.
 
 마침표(. ? !)로 끝나면 문장 카드, 아니면 단어 카드. 한글이 든 줄은 바로 등록하지 않고 영어 후보를
-버튼으로 보여준 뒤, 누른 표현만 등록한다 (2026-12-08). 등록은 같은 서버의 Anki Manager
+버튼으로 보여준 뒤, 누른 표현만 등록한다 (2026-12-08). 한자만 든 줄은 중국어 단어 카드로 바로 넣고,
+`/zh 한국어`는 중국어 후보 버튼을 보여준다 (2026-12-08). 등록은 같은 서버의 Anki Manager
 백엔드 API를 부른다 (웹 화면과 같은 규칙·링크 색인을 쓰기 위해). 허락된 채팅만 받는다.
 
 실행: TELEGRAM_BOT_TOKEN, TELEGRAM_ALLOWED_CHAT_ID 환경 변수를 두고
@@ -29,9 +30,14 @@ BACKEND_URL = os.environ.get("ANKI_MANAGER_URL", "http://127.0.0.1:8001")
 SENTENCE_ENDINGS = (".", "?", "!")
 USAGE = ("단어는 그대로, 문장은 마침표(. ? !)로 끝내서 보내 주세요. 여러 줄로 보내면 줄마다 등록해요.\n"
          "한국어로 보내면 영어 표현 후보를 골라서 넣을 수 있어요.\n"
+         "중국어: 한자는 그대로 보내면 단어 카드로, /zh 한국어 는 중국어 후보를 골라서 넣어요.\n"
          "/undo: 방금 넣은 카드 지우기")
 KO_TAG = "ko_input"
 _HANGUL = re.compile(r"[\uac00-\ud7a3\u3131-\u318e]")
+_HANZI = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]")
+BOT_COMMANDS = [{"command": "zh", "description": "한국어 → 중국어 단어 후보 (예: /zh 직렬 연결)"},
+                {"command": "undo", "description": "방금 넣은 카드 지우기"}]
+ZH_USAGE = "/zh 뒤에 한국어(또는 한자)를 써 주세요. 예: /zh 직렬 연결"
 EXPIRED = "⌛ 만료된 선택이에요. 한국어를 다시 보내 주세요."
 MAX_LINES = 20
 UNDO_WINDOW = datetime.timedelta(hours=24)
@@ -54,6 +60,30 @@ def classify(text):
 
 def is_korean(text):
     return bool(_HANGUL.search(text or ""))
+
+
+def is_chinese(text):
+    """한자가 있고 한글이 없으면 중국어로 본다 (한글이 섞이면 한국어 입력)."""
+    return bool(_HANZI.search(text or "")) and not is_korean(text)
+
+
+def _register_zh(word, post_backend, extra=None):
+    """중국어 단어 한 개를 등록한다. (답장, 새 카드인지, note_id)."""
+    payload = {"word": word, **(extra or {}), "use_free_router": True}
+    try:
+        res = post_backend("/api/cards/zh/vocab", payload)
+    except Exception as e:
+        logger.exception("중국어 카드 등록 실패: %s", word)
+        return f"❌ 등록 실패: {e}", False, None
+    data = res.get("data") or {}
+    if res.get("duplicate"):
+        return f"이미 있는 중국어 단어 카드입니다: {data.get('word') or word}", False, None
+    if not res.get("success"):
+        return f"❌ 등록 실패: {res.get('error') or '알 수 없는 오류'}", False, None
+    pinyin = f" [{data['pinyin']}]" if data.get("pinyin") else ""
+    pos = f" ({data['pos']})" if data.get("pos") else ""
+    reply = f"✅ 중국어 단어 카드 등록\n{data.get('word') or word}{pinyin}{pos} — {data.get('meaning') or '(뜻 없음)'}"
+    return reply, True, res.get("note_id")
 
 
 def _format_reply(kind, res):
@@ -109,11 +139,11 @@ class PendingChoices:
         self.max_entries = max_entries
         self._items = {}
 
-    def put(self, source, kind, candidates):
+    def put(self, source, kind, candidates, lang="en"):
         token = secrets.token_hex(4)
         while token in self._items:
             token = secrets.token_hex(4)
-        self._items[token] = {"source": source, "kind": kind, "candidates": list(candidates)}
+        self._items[token] = {"source": source, "kind": kind, "candidates": list(candidates), "lang": lang}
         while len(self._items) > self.max_entries:
             self._items.pop(next(iter(self._items)))
         return token
@@ -125,26 +155,34 @@ class PendingChoices:
         return self._items.pop(token, None)
 
 
-def _suggest(line, post_backend, pending):
-    """한국어 한 줄의 영어 후보를 받아 버튼 메시지(dict)를 만든다."""
+def _suggest(line, post_backend, pending, lang="en"):
+    """한국어 한 줄의 영어(또는 중국어) 후보를 받아 버튼 메시지(dict)를 만든다."""
     kind, body = classify(line)
+    target = "중국어" if lang == "zh" else "영어"
+    key = "zh" if lang == "zh" else "en"
+    payload = {"text": body, "kind": "vocab" if lang == "zh" else kind}
+    if lang == "zh":
+        payload["lang"] = "zh"
+    payload["use_free_router"] = True
     try:
-        res = post_backend("/api/cards/suggest", {"text": body, "kind": kind, "use_free_router": True})
+        res = post_backend("/api/cards/suggest", payload)
     except Exception as e:
-        logger.exception("영어 후보 생성 실패: %s", body)
-        return {"text": f"❌ 영어 후보 생성 실패 ({body}): {e}"}
-    candidates = [c for c in (res or {}).get("candidates") or [] if isinstance(c, dict) and c.get("en")]
+        logger.exception("%s 후보 생성 실패: %s", target, body)
+        return {"text": f"❌ {target} 후보 생성 실패 ({body}): {e}"}
+    candidates = [c for c in (res or {}).get("candidates") or [] if isinstance(c, dict) and c.get(key)]
     if not (res or {}).get("success") or not candidates:
-        return {"text": f"❌ 영어 후보 생성 실패 ({body}): {(res or {}).get('error') or '후보 없음'}"}
-    kind = res.get("kind") or kind
-    token = pending.put(body, kind, candidates)
-    lines = [f"🔎 {body}"]
+        return {"text": f"❌ {target} 후보 생성 실패 ({body}): {(res or {}).get('error') or '후보 없음'}"}
+    kind = "vocab" if lang == "zh" else (res.get("kind") or kind)
+    token = pending.put(body, kind, candidates, lang)
+    lines = [f"🔎 {body}" + (" → 중국어" if lang == "zh" else "")]
     for i, c in enumerate(candidates, 1):
+        pinyin = f" [{c['pinyin']}]" if c.get("pinyin") else ""
         meaning = f" — {c['ko']}" if c.get("ko") else ""
         note = f"\n   {c['note']}" if c.get("note") else ""
-        lines.append(f"{i}. {c['en']}{meaning}{note}")
+        lines.append(f"{i}. {c[key]}{pinyin}{meaning}{note}")
     lines.append(f"\n등록할 {'문장' if kind == 'sentence' else '표현'}을 고르세요.")
-    keyboard = [[{"text": f"{i}. {c['en']}"[:60], "callback_data": f"ko:{token}:{i - 1}"}]
+    keyboard = [[{"text": f"{i}. {c[key]}" + (f" {c['pinyin']}" if c.get("pinyin") else "")[:60],
+                  "callback_data": f"ko:{token}:{i - 1}"}]
                 for i, c in enumerate(candidates, 1)]
     keyboard.append([{"text": "취소", "callback_data": f"ko:{token}:x"}])
     return {"text": "\n".join(lines), "reply_markup": {"inline_keyboard": keyboard}}
@@ -168,6 +206,14 @@ def handle_message(text, chat_id, allowed_chat_id, post_backend, on_added=None, 
             _safe_call(on_added, "삭제 후 동기화")
         return [{"text": reply}]
     lines = [l.strip() for l in stripped.splitlines() if l.strip()]
+    # /zh 한국어: 이 메시지의 모든 줄을 중국어로 처리한다
+    zh_mode = False
+    if lines and lines[0].split()[0].split("@")[0] == "/zh":
+        zh_mode = True
+        first = lines[0].split(None, 1)
+        lines = ([first[1].strip()] if len(first) > 1 and first[1].strip() else []) + lines[1:]
+        if not lines:
+            return [{"text": ZH_USAGE}]
     # /start 같은 텔레그램 명령은 카드로 만들지 않는다
     if not lines or lines[0].startswith("/"):
         return [{"text": USAGE}]
@@ -178,10 +224,19 @@ def handle_message(text, chat_id, allowed_chat_id, post_backend, on_added=None, 
         pending = PendingChoices()
     replies, choices, added = [], [], 0
     for line in lines:
+        if zh_mode and is_korean(line):
+            choices.append(_suggest(line, post_backend, pending, lang="zh"))
+            continue
         if is_korean(line):
             choices.append(_suggest(line, post_backend, pending))
             continue
-        reply, created, note_id = _register(line, post_backend)
+        if is_chinese(line):
+            reply, created, note_id = _register_zh(line, post_backend)
+        elif zh_mode:
+            replies.append(f"❌ /zh 뒤에는 한국어나 한자를 써 주세요: {line}")
+            continue
+        else:
+            reply, created, note_id = _register(line, post_backend)
         replies.append(reply)
         if created:
             added += 1
@@ -226,6 +281,16 @@ def handle_callback(data, chat_id, allowed_chat_id, post_backend, pending, on_ad
         return EXPIRED
     pending.take(token)
     cand = entry["candidates"][int(choice)]
+    if entry.get("lang") == "zh":
+        extra = {"meaning": cand.get("ko") or entry["source"], "tags": [KO_TAG]}
+        if cand.get("pinyin"):
+            extra["pinyin"] = cand["pinyin"]
+        reply, created, note_id = _register_zh(cand["zh"], post_backend, extra)
+        if created:
+            if history is not None and note_id:
+                history.push(note_id, cand["zh"])
+            _safe_call(on_added, "등록 후 처리")
+        return f"{reply}\n← {entry['source']}"
     if entry["kind"] == "sentence":
         extra = {"translation": entry["source"], "tags": [KO_TAG]}
     else:
@@ -401,6 +466,9 @@ def run(token, allowed_chat_id):
 
     history = AddedHistory(HISTORY_PATH)
     pending = PendingChoices()
+    # '/'만 쳐도 명령이 자동완성되게 메뉴에 올린다 (실패해도 봇은 그대로 돈다)
+    _quietly(lambda: session.post(f"{api}/setMyCommands", json={"commands": BOT_COMMANDS}, timeout=30),
+             "명령 메뉴 등록")
     undo = lambda: undo_last(history, AnkiForUndo, datetime.datetime.now(datetime.timezone.utc))
 
     offset = None
