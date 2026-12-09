@@ -13,7 +13,6 @@ import {
   Shuffle,
   CheckCircle2,
   AlertCircle,
-  Link2,
   ChevronDown,
 } from 'lucide-react'
 import { cardShell, cardTitle, ghostButton, segButton, segTrack } from '../lib/ui'
@@ -405,7 +404,6 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
       <div className="flex flex-col gap-3 border-b border-apple-border/70 pb-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className={cardTitle}>
-            <Link2 className="h-5 w-5 text-amber-500 dark:text-amber-400" />
             단어 문맥 · 만성 오답
           </h2>
           <p className="mt-0.5 text-xs text-apple-secondary">

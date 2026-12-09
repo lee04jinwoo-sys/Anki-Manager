@@ -2,7 +2,6 @@ import React from 'react'
 import type { DeckStats } from '../../types/stats'
 import { LegendSwatch } from './ChartCard'
 import { useTooltip } from './Tooltip'
-import { Layers } from 'lucide-react'
 import { cardHeader, cardShell, cardTitle } from '../../lib/ui'
 
 const PARTS = [
@@ -27,7 +26,6 @@ export const DeckTable: React.FC<{
       <div className={`${cardHeader} flex-wrap`}>
         <div>
           <h2 className={cardTitle}>
-            <Layers className="h-5 w-5 text-amber-500 dark:text-amber-400" />
             덱별 현황 ({langLabel})
           </h2>
           <p className="mt-0.5 text-xs text-apple-secondary">정답률은 최근 30일 복습 리뷰 기준(▼ 목표 미만) · 만성 오답은 Lapse 4회+ 또는 Ease 130% 이하인 단어(노트) 수</p>

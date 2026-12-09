@@ -5,19 +5,17 @@ import { cardHeader, cardShell, cardTitle, ghostButton, segButton, segTrack } fr
 export const ChartCard: React.FC<{
   title: string
   subtitle: string
-  icon?: React.ReactNode
   legend?: React.ReactNode
   controls?: React.ReactNode
   table: React.ReactNode
   children: React.ReactNode
-}> = ({ title, subtitle, icon, legend, controls, table, children }) => {
+}> = ({ title, subtitle, legend, controls, table, children }) => {
   const [showTable, setShowTable] = useState(false)
   return (
     <section className={`flex flex-col ${cardShell}`}>
       <div className={cardHeader}>
         <div>
           <h2 className={cardTitle}>
-            {icon}
             {title}
           </h2>
           <p className="mt-0.5 text-xs text-apple-secondary">{subtitle}</p>

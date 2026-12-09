@@ -69,9 +69,8 @@ describe('essay match: card shell and controls (P1)', () => {
     for (const src of [chartCard, heatmap, deckTable, linkPanel]) expect(src).toContain('cardShell')
   })
 
-  it('stat tiles carry an accent colour and icon chip', () => {
+  it('stat tiles carry an accent colour (icon chip removed by user request 2026-12-09)', () => {
     expect(tiles).toMatch(/accent/)
-    expect(tiles).toMatch(/lucide-react/)
   })
 
   it('segmented controls use the essay track (filled, rounded-xl for in-content)', () => {
@@ -185,5 +184,20 @@ describe('no emoji in job notifications (user request 2026-12-09)', () => {
     const drawer = read('src/components/JobDrawer.tsx')
     expect(drawer).toContain('stripLeadingEmoji(job.current_step)')
     expect(drawer).toContain('stripLeadingEmoji(log.message)')
+  })
+})
+
+describe('no decorative icons (user request 2026-12-09)', () => {
+  it('stat tiles have no icon chip', () => {
+    expect(tiles).not.toMatch(/lucide-react|chip|icon/)
+  })
+
+  it('card titles are text only', () => {
+    expect(chartCard).not.toMatch(/icon/)
+    for (const f of ['ForecastChart', 'RetentionChart', 'DeckGrowthChart', 'Heatmap', 'DeckTable']) {
+      const src = read(`src/components/stats/${f}.tsx`)
+      expect(src, f).not.toMatch(/icon=\{|<(CalendarDays|Layers|CalendarClock|Target|BarChart3|TrendingUp)\b/)
+    }
+    expect(linkPanel).not.toMatch(/<Link2\b/)
   })
 })

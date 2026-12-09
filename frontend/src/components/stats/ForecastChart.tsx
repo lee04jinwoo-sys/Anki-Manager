@@ -4,7 +4,6 @@ import { FORECAST_RANGES, forecastSeries, type ForecastRange } from '../../lib/c
 import { ChartCard, RangeToggle, SimpleTable } from './ChartCard'
 import { useTooltip } from './Tooltip'
 import { useWidth } from './useWidth'
-import { CalendarClock } from 'lucide-react'
 
 const H = 190
 const PAD = { top: 18, right: 8, bottom: 22, left: 40 }
@@ -53,7 +52,6 @@ export const ForecastChart: React.FC<{
   return (
     <ChartCard
       title="향후 복습량"
-      icon={<CalendarClock className="h-5 w-5 text-blue-600 dark:text-blue-400" />}
       subtitle={`${langLabel} · ${weekly ? '주별 합계' : '일별'} · 기간 합계 ${total.toLocaleString()}장 · 최대 ${span(peak)} ${peak.due.toLocaleString()}장`}
       controls={<RangeToggle value={range} options={FORECAST_RANGES} onChange={setRange} />}
       table={<SimpleTable head={[weekly ? '주' : '날짜', '복습 예정']} rows={bars.map((b) => [span(b), b.due])} />}

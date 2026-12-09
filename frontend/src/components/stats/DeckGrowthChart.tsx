@@ -10,7 +10,6 @@ import {
   type GrowthRange,
 } from '../../lib/chartRange'
 import { useTooltip } from './Tooltip'
-import { BarChart3, TrendingUp } from 'lucide-react'
 import { useWidth } from './useWidth'
 
 const H = 190
@@ -111,7 +110,6 @@ export const DeckGrowthChart: React.FC<{
     return (
       <ChartCard
         title="일별 덱 순 변화"
-        icon={<BarChart3 className="h-5 w-5 text-indigo-500 dark:text-indigo-400" />}
         subtitle={`${langLabel} · 최근 ${daily.length}일 일별 증감 (${hasSnapshot ? '스냅샷 기록일은 삭제 포함 순변화, 이전은 카드 생성 기준' : '카드 생성일 기준 · 오늘부터 스냅샷 누적 후 삭제 반영'})`}
         controls={controls}
         legend={SERIES.map((s) => (
@@ -262,7 +260,6 @@ export const DeckGrowthChart: React.FC<{
   return (
     <ChartCard
       title="덱 크기 변화 추이"
-      icon={<TrendingUp className="h-5 w-5 text-indigo-500 dark:text-indigo-400" />}
       subtitle={`${langLabel} · 월별 누적 카드 수 (${shortMonth(points[0]!.month)}~${shortMonth(last!.month)} · 현재 덱 카드 생성일 기준)`}
       controls={controls}
       legend={SERIES.map((s) => (

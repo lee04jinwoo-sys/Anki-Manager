@@ -4,7 +4,6 @@ import { buildWeeks, levelOf, levelThresholds, monthLabels } from '../../lib/hea
 import { useTooltip } from './Tooltip'
 import { useWidth } from './useWidth'
 import { statLabels } from '../../lib/statLabels'
-import { CalendarDays } from 'lucide-react'
 import { cardHeader, cardShell, cardTitle, ghostButton } from '../../lib/ui'
 
 const GAP = 3
@@ -62,7 +61,6 @@ export const Heatmap: React.FC<{ days: HeatmapDay[]; rolloverHour: number; lang?
       <div className={`${cardHeader} flex-wrap`}>
         <div>
           <h2 className={cardTitle}>
-            <CalendarDays className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
             학습 잔디
           </h2>
           <p className="mt-0.5 text-xs text-apple-secondary">
