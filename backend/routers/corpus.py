@@ -70,7 +70,7 @@ def promote_batch(req: PromoteBatchRequest) -> ActionResult:
                 ok += 1
             else:
                 failed.append(f"{item.new_chunk}: {res.error}")
-                jobs.emit(f"⚠ 승격 실패 — {item.new_chunk}: {res.error}", level="warn")
+                jobs.emit(f"승격 실패 — {item.new_chunk}: {res.error}", level="warn")
         jobs.emit(f"청크 승격 완료: 성공 {ok} · 실패 {len(failed)}", progress=100)
 
     return jobs.start("청크 일괄 승격", run, success_message="청크 승격 작업이 끝났습니다.")

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import type { JobState } from '../types/dashboard'
 import { api } from '../api/client'
+import { stripLeadingEmoji } from '../lib/text'
 
 interface JobDrawerProps {
   job: JobState
@@ -59,7 +60,7 @@ export const JobDrawer: React.FC<JobDrawerProps> = ({ job, onCancelSuccess }) =>
                 {job.source || '작업 상태'}
               </div>
               <div className="text-[11px] text-apple-secondary truncate">
-                {job.current_step}
+                {stripLeadingEmoji(job.current_step)}
               </div>
             </div>
           </div>
@@ -130,7 +131,7 @@ export const JobDrawer: React.FC<JobDrawerProps> = ({ job, onCancelSuccess }) =>
                         : 'text-neutral-300'
                     }
                   >
-                    {log.message}
+                    {stripLeadingEmoji(log.message)}
                   </span>
                 </div>
               ))

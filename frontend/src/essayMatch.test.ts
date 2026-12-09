@@ -168,3 +168,22 @@ describe('essay match: round 3 (one secondary button style, softer borders)', ()
     expect(linkPanel).toContain('ChevronDown')
   })
 })
+
+describe('no emoji in the header (user request 2026-12-09)', () => {
+  it('logo and language tabs are plain text', () => {
+    expect(header).not.toMatch(/\p{Extended_Pictographic}|\p{Regional_Indicator}/u)
+  })
+})
+
+describe('no emoji in job notifications (user request 2026-12-09)', () => {
+  it('JobDrawer strips a leading emoji from older server messages', async () => {
+    const { stripLeadingEmoji } = await import('./lib/text')
+    expect(stripLeadingEmoji('✅ 노트 정리가 완료되었습니다.')).toBe('노트 정리가 완료되었습니다.')
+    expect(stripLeadingEmoji('⏹ [x] 작업이 취소되었습니다.')).toBe('[x] 작업이 취소되었습니다.')
+    expect(stripLeadingEmoji('⚠️ 승격 실패')).toBe('승격 실패')
+    expect(stripLeadingEmoji('[x] 작업 시작...')).toBe('[x] 작업 시작...')
+    const drawer = read('src/components/JobDrawer.tsx')
+    expect(drawer).toContain('stripLeadingEmoji(job.current_step)')
+    expect(drawer).toContain('stripLeadingEmoji(log.message)')
+  })
+})

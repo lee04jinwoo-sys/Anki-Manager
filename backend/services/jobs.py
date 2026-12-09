@@ -81,7 +81,7 @@ class JobManager:
             else:
                 return ActionResult(status="success", message="실행 중인 작업이 없습니다.")
         if running:
-            self.emit("⏹ 취소 요청됨: 현재 단계가 끝나면 중단합니다.", level="warn")
+            self.emit("취소 요청됨: 현재 단계가 끝나면 중단합니다.", level="warn")
         return ActionResult(status="success", message="취소를 요청했습니다. 현재 단계가 끝나면 중단합니다.")
 
     def raise_if_cancelled(self) -> None:
@@ -118,17 +118,17 @@ class JobManager:
                     if self._state.status != "error":
                         self._state.status = final or "success"
                 if success_message and (final in (None, "success")):
-                    self.emit(f"✅ {success_message}", progress=100, level="success")
+                    self.emit(success_message, progress=100, level="success")
                     with self._lock:
                         if self._state.status != "error":
                             self._state.status = "success"
             except JobCancelled:
-                self.emit(f"⏹ [{name}] 작업이 취소되었습니다.", level="warn")
+                self.emit(f"[{name}] 작업이 취소되었습니다.", level="warn")
                 with self._lock:
                     self._state.status = "cancelled"
             except Exception as exc:  # noqa: BLE001 - surface any job failure to the UI
                 logger.exception("job %s failed", name)
-                self.emit(f"❌ [{name}] 오류 발생: {exc}", level="error")
+                self.emit(f"[{name}] 오류 발생: {exc}", level="error")
             finally:
                 with self._lock:
                     self._state.is_running = False

@@ -52,7 +52,6 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <span aria-hidden="true" className="text-xl">🗂️</span>
             <h1 className="font-serif text-lg font-semibold tracking-tight text-apple-text">Anki Manager</h1>
           </div>
           <span
@@ -77,7 +76,7 @@ export const Header: React.FC<HeaderProps> = ({
                   : 'text-apple-secondary hover:text-apple-text'
               }`}
             >
-              🇺🇸 English
+              English
             </button>
             <button
               type="button"
@@ -88,7 +87,7 @@ export const Header: React.FC<HeaderProps> = ({
                   : 'text-apple-secondary hover:text-apple-text'
               }`}
             >
-              🇨🇳 中文
+              中文
             </button>
           </div>
         </div>
