@@ -233,6 +233,7 @@ def create_bulk_sentences(req: SentenceBulkCreateRequest) -> BulkCardResponse:
     chunks = [items_to_process[i:i + CHUNK_SIZE] for i in range(0, len(items_to_process), CHUNK_SIZE)]
     total_success_count = 0
     total_skipped = 0
+    chunk_errors: list[str] = []
 
     for chunk in chunks:
         chunk_payload = []
@@ -271,7 +272,16 @@ def create_bulk_sentences(req: SentenceBulkCreateRequest) -> BulkCardResponse:
                         pass
         except Exception as chunk_err:
             logger.error(f"Error adding sentence chunk: {chunk_err}")
+            chunk_errors.append(str(chunk_err))
 
+    if chunk_errors:
+        return BulkCardResponse(
+            success=False,
+            count=total_success_count,
+            total=len(req.items),
+            skipped=total_skipped,
+            error="; ".join(chunk_errors),
+        )
     return BulkCardResponse(success=True, count=total_success_count, total=len(req.items), skipped=total_skipped)
 
 
@@ -357,6 +367,7 @@ def create_bulk_vocabs(req: VocabBulkCreateRequest) -> BulkCardResponse:
     chunks = [req.items[i:i + CHUNK_SIZE] for i in range(0, len(req.items), CHUNK_SIZE)]
     total_success_count = 0
     total_skipped = 0
+    chunk_errors: list[str] = []
 
     for chunk in chunks:
         chunk_payload = []
@@ -370,6 +381,18 @@ def create_bulk_vocabs(req: VocabBulkCreateRequest) -> BulkCardResponse:
             meaning = item.meaning.strip() if item.meaning else ""
             pos = item.pos.strip() if item.pos else ""
             example = clean_vocab_example(item.example.strip() if item.example else "")
+
+            if req.auto_enrich and (not meaning or not example):
+                try:
+                    completer = NoteCompleter(use_router=True)
+                    enriched = completer.enrich_vocab([{"단어": norm_word, "뜻": meaning}])
+                    if enriched and isinstance(enriched[0], dict):
+                        ai_res = enriched[0]
+                        meaning = meaning or ai_res.get("뜻", "")
+                        pos = pos or ai_res.get("품사", "")
+                        example = example or clean_vocab_example(ai_res.get("예문", ""))
+                except Exception as ai_err:
+                    logger.warning(f"Bulk vocab AI enrichment failed for '{norm_word}': {ai_err}")
 
             from backend.services.corpus_service import evaluate_expression_rank_and_tier
             _, freq_tier = evaluate_expression_rank_and_tier(norm_word)
@@ -407,7 +430,16 @@ def create_bulk_vocabs(req: VocabBulkCreateRequest) -> BulkCardResponse:
                         pass
         except Exception as chunk_err:
             logger.error(f"Error adding vocab chunk: {chunk_err}")
+            chunk_errors.append(str(chunk_err))
 
+    if chunk_errors:
+        return BulkCardResponse(
+            success=False,
+            count=total_success_count,
+            total=len(req.items),
+            skipped=total_skipped,
+            error="; ".join(chunk_errors),
+        )
     return BulkCardResponse(success=True, count=total_success_count, total=len(req.items), skipped=total_skipped)
 
 

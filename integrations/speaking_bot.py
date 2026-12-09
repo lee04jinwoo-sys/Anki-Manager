@@ -169,9 +169,13 @@ def _handle_command(text, chat_id, backend, send):
         res = backend("GET", "/api/speaking/stats", None)
         _call_send(send, chat_id, res.get("message") or "통계 없음")
     elif cmd == "/debrief":
+        _PENDING_DEBRIEF.add(chat_id)
         _call_send(send, chat_id, "방금 외부 대화에서 막혔던 상황이나 표현을 30~60초 음성으로 보내 주세요.")
     else:
         _call_send(send, chat_id, USAGE)
+
+
+_PENDING_DEBRIEF: set[int] = set()
 
 
 def _handle_voice(voice_obj, chat_id, backend, send, download_file, send_voice):
@@ -182,14 +186,15 @@ def _handle_voice(voice_obj, chat_id, backend, send, download_file, send_voice):
     if not file_id:
         return
     audio_bytes, filename = download_file(file_id)
-    res = backend(
-        "POST",
-        "/api/speaking/voice",
-        {
-            "audio_b64": base64.b64encode(audio_bytes).decode("ascii"),
-            "filename": filename or "voice.ogg",
-        },
-    )
+    force_debrief = chat_id in _PENDING_DEBRIEF
+    _PENDING_DEBRIEF.discard(chat_id)
+    payload = {
+        "audio_b64": base64.b64encode(audio_bytes).decode("ascii"),
+        "filename": filename or "voice.ogg",
+    }
+    if force_debrief:
+        payload["force_debrief"] = True
+    res = backend("POST", "/api/speaking/voice", payload)
     _send_action_response(res, chat_id, send, send_voice=send_voice)
 
 

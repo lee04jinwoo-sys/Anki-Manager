@@ -657,8 +657,8 @@ class LinkManager:
                     "offset": offset,
                     "items": items
                 }
-            except Exception as e:
-                pass
+            except Exception:
+                raise
 
         with get_db_connection() as conn:
             cursor = conn.cursor()
@@ -699,7 +699,10 @@ class LinkManager:
     def _treated_list(cls, limit: int, offset: int, search: Optional[str], lang: str = "en") -> Dict[str, Any]:
         """처리한 단어 목록: 처리 방법·시각과 처리 후 오답 수 (최근 처리 순)."""
         from backend.services import leech_history
-        rows = sorted(leech_history.get_all().values(), key=lambda r: -r["treated_at"])
+        rows = sorted(
+            (r for r in leech_history.get_all().values() if (r.get("lang") or "en") == lang),
+            key=lambda r: -r["treated_at"],
+        )
         if search:
             rows = [r for r in rows if search.lower() in (r.get("word") or "").lower()]
         page = rows[offset:offset + limit]
@@ -934,8 +937,8 @@ class LinkManager:
             AnkiConnector.update_note_fields(vocab_note_id, {"예문": " ||| ".join(kept)})
 
     @classmethod
-    def index_single_vocab(cls, vocab_note_id: int, vocab_word: str, meaning: str = "", pos: str = ""):
-        """새로 생성된 단일 어휘를 vocab_cache 및 기존 문장들과 즉시 매칭하여 증분 반영"""
+    def index_single_vocab(cls, vocab_note_id: int, vocab_word: str, meaning: str = "", pos: str = "", lang: str = "en"):
+        """새로 생성되거나 승격된 단일 어휘를 vocab_cache 및 기존 문장들과 즉시 매칭하여 증분 반영"""
         init_db()
         cleaned_word = clean_text(vocab_word).strip()
         if not cleaned_word:
@@ -943,30 +946,33 @@ class LinkManager:
 
         with get_db_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("""
-                INSERT OR REPLACE INTO vocab_cache (note_id, word, meaning, pos, link_count)
-                VALUES (?, ?, ?, ?, (SELECT COALESCE(COUNT(*), 0) FROM links WHERE vocab_note_id = ?))
-            """, (vocab_note_id, cleaned_word, clean_text(meaning), clean_text(pos), vocab_note_id))
+            # 기존 단어(승격 전 단일어 등)의 잔여 링크를 제거한 뒤 새 표현 기준으로 재매칭
+            cursor.execute("DELETE FROM links WHERE vocab_note_id = ?", (vocab_note_id,))
 
-            regex = PatternMatcher.build_regex(cleaned_word)
-            if regex:
-                cursor.execute("SELECT DISTINCT sentence_note_id, sentence_text FROM links")
-                existing_sentences = cursor.fetchall()
-                links_to_add = []
-                for s_row in existing_sentences:
-                    s_id = s_row["sentence_note_id"]
-                    s_text = s_row["sentence_text"]
-                    if regex.search(s_text):
-                        links_to_add.append((vocab_note_id, cleaned_word, s_id, s_text))
-                if links_to_add:
-                    cursor.executemany("""
-                        INSERT OR IGNORE INTO links (vocab_note_id, vocab_word, sentence_note_id, sentence_text)
-                        VALUES (?, ?, ?, ?)
-                    """, links_to_add)
-                    cursor.execute("""
-                        UPDATE vocab_cache 
-                        SET link_count = (SELECT COUNT(*) FROM links WHERE vocab_note_id = ?) 
-                        WHERE note_id = ?
-                    """, (vocab_note_id, vocab_note_id))
+            links_to_add = []
+            if lang == "zh":
+                cursor.execute("SELECT DISTINCT sentence_note_id, sentence_text FROM links WHERE lang = 'zh'")
+                for s_row in cursor.fetchall():
+                    if cleaned_word in s_row["sentence_text"]:
+                        links_to_add.append((vocab_note_id, cleaned_word, s_row["sentence_note_id"], s_row["sentence_text"], lang))
+            else:
+                regex = PatternMatcher.build_regex(cleaned_word)
+                if regex:
+                    cursor.execute("SELECT DISTINCT sentence_note_id, sentence_text FROM links WHERE lang = ?", (lang,))
+                    for s_row in cursor.fetchall():
+                        s_text = s_row["sentence_text"]
+                        if regex.search(s_text):
+                            links_to_add.append((vocab_note_id, cleaned_word, s_row["sentence_note_id"], s_text, lang))
+
+            if links_to_add:
+                cursor.executemany("""
+                    INSERT OR IGNORE INTO links (vocab_note_id, vocab_word, sentence_note_id, sentence_text, lang)
+                    VALUES (?, ?, ?, ?, ?)
+                """, links_to_add)
+
+            cursor.execute("""
+                INSERT OR REPLACE INTO vocab_cache (note_id, word, meaning, pos, link_count, lang)
+                VALUES (?, ?, ?, ?, (SELECT COALESCE(COUNT(*), 0) FROM links WHERE vocab_note_id = ?), ?)
+            """, (vocab_note_id, cleaned_word, clean_text(meaning), clean_text(pos), vocab_note_id, lang))
             conn.commit()
 

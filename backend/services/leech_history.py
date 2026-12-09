@@ -20,24 +20,44 @@ def _conn() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute(
         "CREATE TABLE IF NOT EXISTS treatments ("
-        " note_id INTEGER PRIMARY KEY, word TEXT, action TEXT, treated_at REAL, lapses_at INTEGER)"
+        " note_id INTEGER PRIMARY KEY, word TEXT, action TEXT, treated_at REAL, lapses_at INTEGER, lang TEXT DEFAULT 'en')"
     )
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(treatments)").fetchall()}
+    if "lang" not in cols:
+        conn.execute("ALTER TABLE treatments ADD COLUMN lang TEXT DEFAULT 'en'")
     return conn
 
 
 def record(items: list[dict[str, Any]], treated_at: float | None = None) -> None:
-    """items: [{note_id, word, action, lapses_at}] — 같은 단어를 다시 처리하면 기록을 바꾼다."""
+    """items: [{note_id, word, action, lapses_at, lang?}] — 같은 단어를 다시 처리하면 기록을 바꾼다."""
     ts = treated_at or time.time()
-    with _conn() as conn:
-        conn.executemany(
-            "INSERT OR REPLACE INTO treatments (note_id, word, action, treated_at, lapses_at) VALUES (?, ?, ?, ?, ?)",
-            [(int(i["note_id"]), i.get("word", ""), i["action"], i.get("treated_at", ts), int(i.get("lapses_at", 0))) for i in items],
-        )
+    conn = _conn()
+    try:
+        with conn:
+            conn.executemany(
+                "INSERT OR REPLACE INTO treatments (note_id, word, action, treated_at, lapses_at, lang) VALUES (?, ?, ?, ?, ?, ?)",
+                [
+                    (
+                        int(i["note_id"]),
+                        i.get("word", ""),
+                        i["action"],
+                        i.get("treated_at", ts),
+                        int(i.get("lapses_at", 0)),
+                        i.get("lang") or "en",
+                    )
+                    for i in items
+                ],
+            )
+    finally:
+        conn.close()
 
 
 def get_all() -> dict[int, dict[str, Any]]:
-    with _conn() as conn:
+    conn = _conn()
+    try:
         return {r["note_id"]: dict(r) for r in conn.execute("SELECT * FROM treatments")}
+    finally:
+        conn.close()
 
 
 def status(row: dict[str, Any], current_lapses: int) -> dict[str, Any]:

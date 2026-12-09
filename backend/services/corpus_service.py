@@ -501,8 +501,11 @@ class CorpusService:
                     easeFactors=[2500] * len(card_ids)
                 )
 
-            # 6. Manage Tags (Remove leech/waste_leech, add new tier)
-            AnkiConnector.invoke("removeTags", notes=[req.note_id], tags="leech freq::waste_leech")
+            # 6. Manage Tags (Remove leech/waste_leech and previous freq::tier*, add new tier)
+            existing_tags = note_info.get("tags") or []
+            stale_tier_tags = [t for t in existing_tags if t.startswith("freq::tier")]
+            tags_to_remove = " ".join(["leech", "freq::waste_leech", *stale_tier_tags])
+            AnkiConnector.invoke("removeTags", notes=[req.note_id], tags=tags_to_remove)
             new_rank, new_tier = evaluate_expression_rank_and_tier(req.new_chunk)
             AnkiConnector.invoke("addTags", notes=[req.note_id], tags=new_tier)
 

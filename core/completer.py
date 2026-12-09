@@ -60,6 +60,14 @@ def build_field_prompt(model_name, main_field_value, current_fields, missing_fie
             f"누락된 필드: {missing_fields}\n\n"
             f"지침 규칙에 따라 누락된 필드만 채워 JSON으로 반환하세요."
         )
+    if model_name == "Chinese Sentence":
+        return (
+            f"모델: {model_name}\n"
+            f"대상 문장: {main_field_value}\n"
+            f"기존 데이터: {current_fields}\n"
+            f"누락된 필드: {missing_fields}\n\n"
+            f"중국어 지침 규칙에 따라 누락된 필드(뜻, 한어병음 등)만 채워 JSON으로 반환하세요."
+        )
     if "Sentence" in model_name:
         return (
             f"모델: {model_name}\n"
@@ -112,12 +120,13 @@ class NoteCompleter:
         # True면 무료 등급 모델(core/llm_router)부터 시도하고, 전부 실패할 때만 아래 유료 키로 간다 (기본 True)
         self.use_router = use_router
 
-    def _generate_paid(self, prompt):
+    def _generate_paid(self, prompt, sys_instruct=None):
+        inst = sys_instruct if sys_instruct is not None else self.sys_instruct
         response = self.client.models.generate_content(
             model=self.model_id,
             contents=prompt,
             config=types.GenerateContentConfig(
-                system_instruction=self.sys_instruct,
+                system_instruction=inst,
                 response_mime_type="application/json",
                 temperature=GEMINI_DEFAULT_TEMPERATURE
             )
@@ -129,16 +138,17 @@ class NoteCompleter:
             _print(self.pbar, f"❌ Raw AI response text:\n{response.text}")
             raise json_err
 
-    def _generate(self, prompt):
+    def _generate(self, prompt, sys_instruct=None):
+        inst = sys_instruct if sys_instruct is not None else self.sys_instruct
         try:
             res = None
             if self.use_router:
                 try:
-                    res, _ = generate_json(self.sys_instruct, prompt, GEMINI_DEFAULT_TEMPERATURE)
+                    res, _ = generate_json(inst, prompt, GEMINI_DEFAULT_TEMPERATURE)
                 except AllRoutesFailed as e:
                     _print(self.pbar, f"⚠️ 무료 모델 전부 실패, 유료 키로 전환: {e}")
             if res is None:
-                res = self._generate_paid(prompt)
+                res = self._generate_paid(prompt, sys_instruct=inst)
 
             # AI가 리스트를 반환한 경우 첫 번째 요소만 사용하거나 딕셔너리로 변환 시도
             if isinstance(res, list) and len(res) > 0:
@@ -239,7 +249,14 @@ class NoteCompleter:
         return all_results
 
     def complete_fields(self, model_name, main_field_value, current_fields, missing_fields):
-        return self._generate(build_field_prompt(model_name, main_field_value, current_fields, missing_fields))
+        sys_inst = self.sys_instruct
+        if model_name.startswith("Chinese"):
+            from config import NOTE_COMPLETOR_ZH_SYS_INSTRUCT
+            sys_inst = NOTE_COMPLETOR_ZH_SYS_INSTRUCT
+        return self._generate(
+            build_field_prompt(model_name, main_field_value, current_fields, missing_fields),
+            sys_instruct=sys_inst,
+        )
 
     def complete_fields_batch(self, model_name, notes):
         """노트 여러 개의 누락 필드를 한 번에 채운다 (시스템 프롬프트·지시문 반복을 줄인다).
