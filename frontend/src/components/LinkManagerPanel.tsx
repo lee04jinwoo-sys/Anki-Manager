@@ -13,7 +13,10 @@ import {
   Shuffle,
   CheckCircle2,
   AlertCircle,
+  Link2,
 } from 'lucide-react'
+import { cardShell, cardTitle, segTrack } from '../lib/ui'
+import { TILE_ACCENTS, type TileAccent } from './stats/StatTiles'
 import { api } from '../api/client'
 import type {
   LeechAction,
@@ -396,12 +399,15 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
       : '0.0'
 
   return (
-    <div className="bg-apple-card border border-apple-border rounded-apple p-5 shadow-apple-card space-y-4.5">
+    <div className={`${cardShell} space-y-5`}>
       {/* 1. Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-apple-border/70 pb-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-sm font-semibold text-apple-text">단어 문맥 · 만성 오답</h2>
-          <p className="text-xs text-apple-secondary">
+          <h2 className={cardTitle}>
+            <Link2 className="h-5 w-5 text-amber-500 dark:text-amber-400" />
+            단어 문맥 · 만성 오답
+          </h2>
+          <p className="mt-0.5 text-xs text-apple-secondary">
             단어가 실제 문장 카드에 얼마나 등장하는지와 자꾸 틀리는 단어를 보고, AI 예문 생성이나 청크 승격으로 처방합니다
           </p>
         </div>
@@ -416,7 +422,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
             type="button"
             onClick={handleFullScan}
             disabled={isScanning}
-            className="inline-flex items-center gap-1.5 rounded-apple-sm border border-apple-border bg-apple-subtle px-3 py-1.5 text-xs font-medium text-apple-text hover:border-apple-borderStrong hover:bg-apple-subtleHover disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-full border border-apple-border bg-apple-card px-2.5 py-1 text-xs font-semibold text-apple-text hover:border-apple-borderStrong hover:bg-apple-subtle disabled:opacity-40"
             title="Anki의 모든 단어·문장을 다시 읽어 연결을 새로 계산"
           >
             <RotateCcw className={`h-3.5 w-3.5 text-apple-secondary ${isScanning ? 'animate-spin text-apple-blue' : ''}`} />
@@ -427,18 +433,18 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
 
       {/* 2. Key numbers */}
       {stats && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
           {[
-            { label: '등록 단어', value: stats.total_vocab.toLocaleString(), unit: '개', sub: `문장 연결 ${stats.total_links.toLocaleString()}건` },
-            { label: '문장에 등장하는 단어', value: coveragePercent, unit: '%', sub: '1개 이상의 문장 카드에 등장', meter: Number(coveragePercent) },
-            { label: '문장이 하나도 없는 단어', value: stats.unlinked_vocab.toLocaleString(), unit: '개', sub: '예문 생성 대상' },
-            { label: '만성 오답 단어', value: (stats.leech_count ?? 0).toLocaleString(), unit: '개', sub: '필수·상용·고급 중 오답 4회+ 또는 Ease 130% 이하' },
+            { accent: 'blue' as TileAccent, label: '등록 단어', value: stats.total_vocab.toLocaleString(), unit: '개', sub: `문장 연결 ${stats.total_links.toLocaleString()}건` },
+            { accent: 'emerald' as TileAccent, label: '문장에 등장하는 단어', value: coveragePercent, unit: '%', sub: '1개 이상의 문장 카드에 등장', meter: Number(coveragePercent) },
+            { accent: 'indigo' as TileAccent, label: '문장이 하나도 없는 단어', value: stats.unlinked_vocab.toLocaleString(), unit: '개', sub: '예문 생성 대상' },
+            { accent: 'rose' as TileAccent, label: '만성 오답 단어', value: (stats.leech_count ?? 0).toLocaleString(), unit: '개', sub: '필수·상용·고급 중 오답 4회+ 또는 Ease 130% 이하' },
           ].map((t) => (
-            <div key={t.label} className="rounded-apple-sm border border-apple-border bg-apple-subtle/60 p-3">
-              <div className="text-[11px] text-apple-secondary">{t.label}</div>
-              <div className="mt-0.5 text-lg font-semibold text-apple-text">
+            <div key={t.label} className={`rounded-xl border bg-apple-card p-4 ${TILE_ACCENTS[t.accent].border}`}>
+              <div className={`text-xs font-semibold ${TILE_ACCENTS[t.accent].label}`}>{t.label}</div>
+              <div className="mt-1 text-xl font-extrabold font-serif text-apple-text">
                 {t.value}
-                <span className="ml-0.5 text-xs font-normal text-apple-secondary">{t.unit}</span>
+                <span className="ml-0.5 font-sans text-xs font-normal text-apple-secondary">{t.unit}</span>
               </div>
               {t.meter !== undefined && (
                 <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--viz-empty)]">
@@ -456,7 +462,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
         const tiers: [string, string, string][] = [["freq::tier1_essential","필수 (~3천위)","var(--viz-seq-4)"],["freq::tier2_common","상용 (~1만위)","var(--viz-seq-3)"],["freq::tier3_advanced","고급 (~2.5만위)","var(--viz-seq-2)"],["freq::tier4_academic","학술 (~6만위)","var(--viz-seq-1)"],["freq::tier5_rare","희귀","var(--viz-neutral)"]]
         const total = tiers.reduce((acc, [k]) => acc + (corpusStats.tier_distribution[k] ?? 0), 0) || 1
         return (
-          <div className="rounded-apple-sm border border-apple-border p-3">
+          <div className="rounded-xl border border-apple-border p-4">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-xs font-medium text-apple-text">단어 빈도 등급 (영어 코퍼스 순위 기준)</span>
               <span className="text-[11px] text-apple-secondary">
@@ -475,7 +481,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
               {tiers.map(([k, label, color]) => (
                 <span key={k} className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-2 w-2 rounded-full" style={{ background: color }} />
-                  {label} <span className="font-mono text-apple-text">{(corpusStats.tier_distribution[k] ?? 0).toLocaleString()}</span>
+                  {label} <span className="tabular-nums text-apple-text">{(corpusStats.tier_distribution[k] ?? 0).toLocaleString()}</span>
                 </span>
               ))}
             </div>
@@ -500,16 +506,16 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
           </div>
 
           {/* Unified Filter Mode Toggle */}
-          <div className="inline-flex rounded-apple-sm bg-apple-bg border border-apple-border p-0.5 text-xs">
+          <div className={segTrack}>
             <button
               type="button"
               onClick={() => {
                 setFilterMode('leech')
                 setOffset(0)
               }}
-              className={`px-2.5 py-1 rounded transition-colors ${
+              className={`rounded-lg px-3 py-1 transition-colors ${
                 filterMode === 'leech'
-                  ? 'bg-apple-card font-semibold text-apple-text shadow-apple-subtle'
+                  ? 'bg-white font-semibold text-apple-text dark:bg-apple-subtleHover'
                   : 'text-apple-secondary hover:text-apple-text'
               }`}
             >
@@ -521,9 +527,9 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
                 setFilterMode('treated')
                 setOffset(0)
               }}
-              className={`px-2.5 py-1 rounded transition-colors ${
+              className={`rounded-lg px-3 py-1 transition-colors ${
                 filterMode === 'treated'
-                  ? 'bg-apple-card font-semibold text-apple-text shadow-apple-subtle'
+                  ? 'bg-white font-semibold text-apple-text dark:bg-apple-subtleHover'
                   : 'text-apple-secondary hover:text-apple-text'
               }`}
               title="처리한 단어와 처리 후 경과. 처리 후 4회 더 틀리면 만성 오답 목록으로 돌아갑니다"
@@ -536,9 +542,9 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
                 setFilterMode('zero')
                 setOffset(0)
               }}
-              className={`px-2.5 py-1 rounded transition-colors ${
+              className={`rounded-lg px-3 py-1 transition-colors ${
                 filterMode === 'zero'
-                  ? 'bg-apple-card font-semibold text-apple-text shadow-apple-subtle'
+                  ? 'bg-white font-semibold text-apple-text dark:bg-apple-subtleHover'
                   : 'text-apple-secondary hover:text-apple-text'
               }`}
             >
@@ -550,9 +556,9 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
                 setFilterMode('low')
                 setOffset(0)
               }}
-              className={`px-2.5 py-1 rounded transition-colors ${
+              className={`rounded-lg px-3 py-1 transition-colors ${
                 filterMode === 'low'
-                  ? 'bg-apple-card font-semibold text-apple-text shadow-apple-subtle'
+                  ? 'bg-white font-semibold text-apple-text dark:bg-apple-subtleHover'
                   : 'text-apple-secondary hover:text-apple-text'
               }`}
             >
@@ -564,9 +570,9 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
                 setFilterMode('all')
                 setOffset(0)
               }}
-              className={`px-2.5 py-1 rounded transition-colors ${
+              className={`rounded-lg px-3 py-1 transition-colors ${
                 filterMode === 'all'
-                  ? 'bg-apple-card font-semibold text-apple-text shadow-apple-subtle'
+                  ? 'bg-white font-semibold text-apple-text dark:bg-apple-subtleHover'
                   : 'text-apple-secondary hover:text-apple-text'
               }`}
             >

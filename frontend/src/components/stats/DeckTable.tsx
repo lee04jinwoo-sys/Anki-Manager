@@ -2,6 +2,8 @@ import React from 'react'
 import type { DeckStats } from '../../types/stats'
 import { LegendSwatch } from './ChartCard'
 import { useTooltip } from './Tooltip'
+import { Layers } from 'lucide-react'
+import { cardHeader, cardShell, cardTitle } from '../../lib/ui'
 
 const PARTS = [
   { key: 'new' as const, label: '신규', color: 'var(--viz-seq-1)' },
@@ -21,11 +23,14 @@ export const DeckTable: React.FC<{
   const { node: tip, show, hide } = useTooltip()
   const langLabel = language === 'zh' ? '중국어 덱' : '영어 덱'
   return (
-    <section className="rounded-apple border border-apple-border bg-apple-card p-5 shadow-apple-card">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+    <section className={cardShell}>
+      <div className={`${cardHeader} flex-wrap`}>
         <div>
-          <h2 className="text-sm font-semibold text-apple-text">덱별 현황 ({langLabel})</h2>
-          <p className="text-xs text-apple-secondary">정답률은 최근 30일 복습 리뷰 기준(▼ 목표 미만) · 만성 오답은 Lapse 4회+ 또는 Ease 130% 이하인 단어(노트) 수</p>
+          <h2 className={cardTitle}>
+            <Layers className="h-5 w-5 text-amber-500 dark:text-amber-400" />
+            덱별 현황 ({langLabel})
+          </h2>
+          <p className="mt-0.5 text-xs text-apple-secondary">정답률은 최근 30일 복습 리뷰 기준(▼ 목표 미만) · 만성 오답은 Lapse 4회+ 또는 Ease 130% 이하인 단어(노트) 수</p>
         </div>
         <div className="flex flex-wrap gap-3 text-[11px] text-apple-secondary">
           {PARTS.map((p) => (

@@ -4,6 +4,8 @@ import { buildWeeks, levelOf, levelThresholds, monthLabels } from '../../lib/hea
 import { useTooltip } from './Tooltip'
 import { useWidth } from './useWidth'
 import { statLabels } from '../../lib/statLabels'
+import { CalendarDays } from 'lucide-react'
+import { cardHeader, cardShell, cardTitle } from '../../lib/ui'
 
 const GAP = 3
 const LEFT = 22 // weekday labels
@@ -56,18 +58,21 @@ export const Heatmap: React.FC<{ days: HeatmapDay[]; rolloverHour: number; lang?
   ]
 
   return (
-    <section className="rounded-apple border border-apple-border bg-apple-card p-5 shadow-apple-card">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+    <section className={cardShell}>
+      <div className={`${cardHeader} flex-wrap`}>
         <div>
-          <h2 className="text-sm font-semibold text-apple-text">학습 잔디</h2>
-          <p className="text-xs text-apple-secondary">
+          <h2 className={cardTitle}>
+            <CalendarDays className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+            학습 잔디
+          </h2>
+          <p className="mt-0.5 text-xs text-apple-secondary">
             {scopeLabel} 리뷰 {total.toLocaleString()}장 · 하루 경계 새벽 {rolloverHour}시 · 색 단계는 공부한 날의 사분위
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowTable((v) => !v)}
-          className="rounded-apple-sm border border-apple-border px-2 py-1 text-xs text-apple-secondary hover:bg-apple-subtle"
+          className="rounded-lg border border-apple-border px-2.5 py-1 text-xs font-medium text-apple-secondary hover:bg-apple-subtle"
         >
           {showTable ? '잔디로 보기' : '표로 보기'}
         </button>

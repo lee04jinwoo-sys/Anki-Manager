@@ -20,6 +20,7 @@ export default {
           "Arial",
           "sans-serif",
         ],
+        serif: ['Lora', 'Georgia', 'serif'],
         chinese: [
           '"LXGW WenKai GB"',
           '"霞鹜文楷 GB"',
@@ -56,7 +57,7 @@ export default {
         },
       },
       borderRadius: {
-        'apple': '12px',
+        'apple': '16px',
         'apple-sm': '8px',
         'apple-lg': '16px',
       },

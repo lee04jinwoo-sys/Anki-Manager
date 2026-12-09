@@ -4,6 +4,7 @@ import { ChartCard, LegendSwatch, RangeToggle, SimpleTable } from './ChartCard'
 import { RETENTION_RANGES, type RetentionRange } from '../../lib/chartRange'
 import { useTooltip } from './Tooltip'
 import { useWidth } from './useWidth'
+import { Target } from 'lucide-react'
 
 const H = 170
 const PAD = { top: 14, right: 44, bottom: 22, left: 34 }
@@ -70,6 +71,7 @@ export const RetentionChart: React.FC<{
   return (
     <ChartCard
       title="주간 정답률 추이"
+      icon={<Target className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />}
       subtitle={`${langLabel} · 7일 단위 ${weeks.length}주 · 복습 리뷰 중 Again 이외 비율${target ? ` · 가로선은 목표 ${target}%` : ''}`}
       controls={<RangeToggle value={range} options={RETENTION_RANGES} onChange={setRange} />}
       legend={SERIES.map((s) => (

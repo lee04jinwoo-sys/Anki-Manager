@@ -25,7 +25,7 @@ const ActionButton: React.FC<{
     onClick={onClick}
     disabled={disabled}
     title={title}
-    className="inline-flex items-center gap-1.5 rounded-apple-sm border border-apple-border bg-apple-subtle px-3 py-1.5 text-xs font-medium text-apple-text transition-colors hover:border-apple-borderStrong hover:bg-apple-subtleHover disabled:opacity-40"
+    className="inline-flex items-center gap-1.5 rounded-full border border-apple-border bg-apple-card px-2.5 py-1 text-xs font-semibold text-apple-text transition-colors hover:border-apple-borderStrong hover:bg-apple-subtle disabled:opacity-40"
   >
     {icon}
     <span>{label}</span>
@@ -48,23 +48,32 @@ export const Header: React.FC<HeaderProps> = ({
   const needs = data?.maintenance?.total_needs_count ?? 0
 
   return (
-    <header className="sticky top-0 z-30 border-b border-apple-border bg-apple-card/80 px-6 py-3 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-apple-border bg-apple-bg/95 px-6 py-3 backdrop-blur">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <h1 className="text-base font-semibold tracking-tight text-apple-text">Anki Manager</h1>
-          <span className="inline-flex items-center gap-1.5 text-xs text-apple-secondary">
-            <span className={`inline-block h-2 w-2 rounded-full ${isConnected ? 'bg-apple-green' : 'animate-pulse bg-apple-red'}`} />
+          <div className="flex items-center gap-2">
+            <span aria-hidden="true" className="text-xl">🗂️</span>
+            <h1 className="font-serif text-lg font-semibold tracking-tight text-apple-text">Anki Manager</h1>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
+              isConnected
+                ? 'rounded-full border border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300'
+                : 'border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300'
+            }`}
+          >
+            <span className={`inline-block h-2 w-2 rounded-full ${isConnected ? 'bg-blue-500' : 'animate-pulse bg-red-500'}`} />
             {isConnected ? 'Anki 연결됨' : 'Anki 연결 끊김'}
           </span>
 
           {/* Apple-style Language Segmented Switch */}
-          <div className="ml-2 inline-flex items-center rounded-apple-sm bg-apple-subtle p-0.5 border border-apple-border text-xs">
+          <div className="ml-2 inline-flex items-center rounded-lg bg-apple-subtle p-0.5 text-xs font-medium">
             <button
               type="button"
               onClick={() => onLanguageChange('en')}
-              className={`px-2.5 py-1 rounded-[6px] font-medium transition-all ${
+              className={`px-3 py-1.5 rounded-md transition-all ${
                 activeLanguage === 'en'
-                  ? 'bg-apple-borderStrong text-apple-text shadow-sm font-semibold'
+                  ? 'bg-white text-apple-text font-semibold dark:bg-apple-borderStrong'
                   : 'text-apple-secondary hover:text-apple-text'
               }`}
             >
@@ -73,9 +82,9 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => onLanguageChange('zh')}
-              className={`px-2.5 py-1 rounded-[6px] font-medium transition-all ${
+              className={`px-3 py-1.5 rounded-md transition-all ${
                 activeLanguage === 'zh'
-                  ? 'bg-apple-borderStrong text-apple-text shadow-sm font-semibold'
+                  ? 'bg-white text-apple-text font-semibold dark:bg-apple-borderStrong'
                   : 'text-apple-secondary hover:text-apple-text'
               }`}
             >
@@ -105,7 +114,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onRefresh}
             disabled={isLoading}
             title="새로고침"
-            className="rounded-apple-sm border border-apple-border p-1.5 text-apple-secondary hover:bg-apple-subtle disabled:opacity-40"
+            className="rounded-lg border border-apple-borderStrong bg-apple-subtle p-1.5 text-apple-secondary hover:bg-apple-subtleHover disabled:opacity-40"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin text-apple-blue' : ''}`} />
           </button>
