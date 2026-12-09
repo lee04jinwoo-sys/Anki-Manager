@@ -5,7 +5,7 @@ import { useTooltip } from './Tooltip'
 import { useWidth } from './useWidth'
 import { statLabels } from '../../lib/statLabels'
 import { CalendarDays } from 'lucide-react'
-import { cardHeader, cardShell, cardTitle } from '../../lib/ui'
+import { cardHeader, cardShell, cardTitle, ghostButton } from '../../lib/ui'
 
 const GAP = 3
 const LEFT = 22 // weekday labels
@@ -72,7 +72,7 @@ export const Heatmap: React.FC<{ days: HeatmapDay[]; rolloverHour: number; lang?
         <button
           type="button"
           onClick={() => setShowTable((v) => !v)}
-          className="rounded-lg border border-apple-border px-2.5 py-1 text-xs font-medium text-apple-secondary hover:bg-apple-subtle"
+          className={ghostButton}
         >
           {showTable ? '잔디로 보기' : '표로 보기'}
         </button>

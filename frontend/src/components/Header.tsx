@@ -114,9 +114,9 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onRefresh}
             disabled={isLoading}
             title="새로고침"
-            className="rounded-lg border border-apple-borderStrong bg-apple-subtle p-1.5 text-apple-secondary hover:bg-apple-subtleHover disabled:opacity-40"
+            className="rounded-lg border border-apple-borderStrong bg-apple-subtle p-1.5 text-stone-700 dark:text-stone-300 hover:bg-apple-subtleHover disabled:opacity-40"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin text-apple-blue' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin text-apple-blue' : ''}`} />
           </button>
         </div>
       </div>

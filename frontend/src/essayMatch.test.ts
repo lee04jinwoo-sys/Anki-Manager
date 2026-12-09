@@ -137,3 +137,34 @@ describe('essay match: round 2 (heading ink, header, inputs, mono, chart grid)',
     }
   })
 })
+
+describe('essay match: round 3 (one secondary button style, softer borders)', () => {
+  const ui = read('src/lib/ui.ts')
+
+  it('in-card secondary buttons share one outline style like essay calendar "today"', () => {
+    expect(ui).toMatch(/ghostButton\s*=\s*'[^']*rounded-lg border border-apple-border[^']*font-semibold/)
+    for (const src of [chartCard, heatmap]) expect(src).toContain('ghostButton')
+    expect((linkPanel.match(/className=\{ghostButton\}/g) ?? []).length).toBeGreaterThanOrEqual(3)
+    expect(linkPanel).not.toContain('rounded-full border border-apple-border bg-apple-card')
+    expect(linkPanel).not.toContain('bg-apple-subtle hover:bg-apple-subtleHover rounded-apple-sm')
+  })
+
+  it('card border and title divider are softer like essay stone-200/80 and stone-100', () => {
+    expect(ui).toMatch(/cardShell\s*=\s*'[^']*border-apple-border\/80/)
+    expect(ui).toMatch(/cardHeader\s*=\s*'[^']*border-apple-border\/40/)
+  })
+
+  it('word table filter tabs use the shared segButton', () => {
+    expect((linkPanel.match(/segButton\(filterMode === /g) ?? []).length).toBe(5)
+  })
+
+  it('header refresh icon is 16px in essay icon ink', () => {
+    expect(header).toContain('h-4 w-4 ${isLoading')
+    expect(header).toContain('text-stone-700 dark:text-stone-300')
+  })
+
+  it('leech action select has a custom chevron instead of the OS arrow', () => {
+    expect(linkPanel).toContain('appearance-none')
+    expect(linkPanel).toContain('ChevronDown')
+  })
+})

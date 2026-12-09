@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { cardHeader, cardShell, cardTitle, segButton, segTrack } from '../../lib/ui'
+import { cardHeader, cardShell, cardTitle, ghostButton, segButton, segTrack } from '../../lib/ui'
 
 /** 차트 카드: 제목·설명·범례 + "표로 보기" 전환 */
 export const ChartCard: React.FC<{
@@ -27,7 +27,7 @@ export const ChartCard: React.FC<{
           <button
             type="button"
             onClick={() => setShowTable((v) => !v)}
-            className="rounded-lg border border-apple-border px-2.5 py-1 text-xs font-medium text-apple-secondary hover:bg-apple-subtle"
+            className={ghostButton}
           >
             {showTable ? '차트' : '표'}
           </button>

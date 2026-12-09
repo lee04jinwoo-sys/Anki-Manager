@@ -14,8 +14,9 @@ import {
   CheckCircle2,
   AlertCircle,
   Link2,
+  ChevronDown,
 } from 'lucide-react'
-import { cardShell, cardTitle, segTrack } from '../lib/ui'
+import { cardShell, cardTitle, ghostButton, segButton, segTrack } from '../lib/ui'
 import { TILE_ACCENTS, type TileAccent } from './stats/StatTiles'
 import { api } from '../api/client'
 import type {
@@ -422,7 +423,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
             type="button"
             onClick={handleFullScan}
             disabled={isScanning}
-            className="inline-flex items-center gap-1.5 rounded-full border border-apple-border bg-apple-card px-2.5 py-1 text-xs font-semibold text-apple-text hover:border-apple-borderStrong hover:bg-apple-subtle disabled:opacity-40"
+            className={ghostButton}
             title="Anki의 모든 단어·문장을 다시 읽어 연결을 새로 계산"
           >
             <RotateCcw className={`h-3.5 w-3.5 text-apple-secondary ${isScanning ? 'animate-spin text-apple-blue' : ''}`} />
@@ -513,11 +514,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
                 setFilterMode('leech')
                 setOffset(0)
               }}
-              className={`rounded-lg px-3 py-1 transition-colors ${
-                filterMode === 'leech'
-                  ? 'bg-white font-semibold text-apple-text dark:bg-apple-subtleHover'
-                  : 'text-apple-secondary hover:text-apple-text'
-              }`}
+              className={segButton(filterMode === 'leech')}
             >
               만성 오답
             </button>
@@ -527,11 +524,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
                 setFilterMode('treated')
                 setOffset(0)
               }}
-              className={`rounded-lg px-3 py-1 transition-colors ${
-                filterMode === 'treated'
-                  ? 'bg-white font-semibold text-apple-text dark:bg-apple-subtleHover'
-                  : 'text-apple-secondary hover:text-apple-text'
-              }`}
+              className={segButton(filterMode === 'treated')}
               title="처리한 단어와 처리 후 경과. 처리 후 4회 더 틀리면 만성 오답 목록으로 돌아갑니다"
             >
               처리됨
@@ -542,11 +535,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
                 setFilterMode('zero')
                 setOffset(0)
               }}
-              className={`rounded-lg px-3 py-1 transition-colors ${
-                filterMode === 'zero'
-                  ? 'bg-white font-semibold text-apple-text dark:bg-apple-subtleHover'
-                  : 'text-apple-secondary hover:text-apple-text'
-              }`}
+              className={segButton(filterMode === 'zero')}
             >
               미연결 (0개)
             </button>
@@ -556,11 +545,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
                 setFilterMode('low')
                 setOffset(0)
               }}
-              className={`rounded-lg px-3 py-1 transition-colors ${
-                filterMode === 'low'
-                  ? 'bg-white font-semibold text-apple-text dark:bg-apple-subtleHover'
-                  : 'text-apple-secondary hover:text-apple-text'
-              }`}
+              className={segButton(filterMode === 'low')}
             >
               문맥 부족 (1개 이하)
             </button>
@@ -570,11 +555,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
                 setFilterMode('all')
                 setOffset(0)
               }}
-              className={`rounded-lg px-3 py-1 transition-colors ${
-                filterMode === 'all'
-                  ? 'bg-white font-semibold text-apple-text dark:bg-apple-subtleHover'
-                  : 'text-apple-secondary hover:text-apple-text'
-              }`}
+              className={segButton(filterMode === 'all')}
             >
               전체
             </button>
@@ -586,7 +567,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
           <button
             type="button"
             onClick={handlePickLeech}
-            className="inline-flex items-center gap-1.5 rounded-apple-sm border border-apple-border bg-apple-subtle px-2.5 py-1.5 text-xs font-medium text-apple-text hover:bg-apple-subtleHover"
+            className={ghostButton}
             title="문장이 하나도 없는 단어 중 가장 많이 틀린 20개 선택"
           >
             <Flame className="h-3.5 w-3.5 text-apple-secondary" />
@@ -595,7 +576,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
           <button
             type="button"
             onClick={handlePickRandom}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-apple-text bg-apple-subtle hover:bg-apple-subtleHover rounded-apple-sm border border-apple-border hover:border-apple-borderStrong transition-all shadow-apple-subtle"
+            className={ghostButton}
             title="무작위 미연결 단어 20개 자동 선택"
           >
             <Shuffle className="w-3.5 h-3.5 text-apple-secondary" />
@@ -709,10 +690,11 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
                       )}
                       {isLeechMode ? (
                         <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
+                          <div className="relative">
                           <select
                             value={choice}
                             onChange={(e) => setChoice(item.note_id, e.target.value as LeechAction)}
-                            className="w-full rounded-md border border-apple-borderStrong bg-apple-card dark:bg-apple-subtle px-2 py-1 text-xs text-apple-text outline-none focus:border-apple-blue"
+                            className="w-full appearance-none rounded-md border border-apple-borderStrong bg-apple-card dark:bg-apple-subtle py-1 pl-2 pr-7 text-xs text-apple-text outline-none focus:border-apple-blue"
                           >
                             {LEECH_ACTIONS.map((a) => (
                               <option key={a.value} value={a.value}>
@@ -721,6 +703,8 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
                               </option>
                             ))}
                           </select>
+                          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-apple-secondary" />
+                          </div>
                           {item.suggestion && (
                             <div className="mt-0.5 truncate text-[10px] text-apple-secondary" title={item.suggestion.reason}>
                               {item.suggestion.reason}
