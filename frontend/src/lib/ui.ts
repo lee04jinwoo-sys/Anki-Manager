@@ -6,8 +6,8 @@ export const cardShell = 'rounded-apple border border-apple-border/80 bg-apple-c
 /** Card title row: essay `pb-3 border-b` divider. */
 export const cardHeader = 'mb-4 flex items-start justify-between gap-2 border-b border-apple-border/40 pb-3 dark:border-apple-border/70'
 
-/** Card title: essay Lora 16px bold. */
-export const cardTitle = 'flex items-center gap-2 font-serif text-base font-bold text-apple-heading'
+/** Card title: 16px bold sans (user prefers gothic over essay's Lora). */
+export const cardTitle = 'flex items-center gap-2 text-base font-bold text-apple-heading'
 
 /** In-content segmented track (essay CompareTabs / stats range). */
 export const segTrack = 'inline-flex items-center gap-1 rounded-xl border border-stone-200/60 bg-stone-100 p-1 text-xs font-medium dark:border-[#333333] dark:bg-[#252525]'

@@ -43,19 +43,16 @@ describe('essay match: neutral palette (P0)', () => {
   })
 })
 
-describe('essay match: serif typography (P0)', () => {
-  it('defines and loads Lora as the serif family', () => {
-    expect(tw).toMatch(/serif:\s*\[\s*['"]Lora['"]/)
-    expect(html).toContain('family=Lora')
+describe('typography: sans (gothic) everywhere (user request 2026-12-09, replaces the round-1 Lora serif)', () => {
+  it('does not load or define Lora', () => {
+    expect(tw).not.toMatch(/Lora/)
+    expect(html).not.toContain('family=Lora')
   })
 
-  it('brand, card titles and big numbers are serif', () => {
-    expect(header).toMatch(/<h1 className="[^"]*font-serif/)
+  it('brand, card titles and big numbers are sans', () => {
     const ui = read('src/lib/ui.ts')
-    expect(ui).toMatch(/cardTitle\s*=\s*'[^']*font-serif/)
+    for (const src of [header, ui, tiles, linkPanel, chartCard, heatmap, deckTable]) expect(src).not.toContain('font-serif')
     for (const src of [chartCard, heatmap, deckTable, linkPanel]) expect(src).toContain('cardTitle')
-    expect(tiles).toContain('font-serif')
-    expect(linkPanel).toMatch(/font-extrabold font-serif/)
   })
 })
 

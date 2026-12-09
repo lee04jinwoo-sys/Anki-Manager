@@ -20,7 +20,6 @@ export default {
           "Arial",
           "sans-serif",
         ],
-        serif: ['Lora', 'Georgia', 'serif'],
         chinese: [
           '"LXGW WenKai GB"',
           '"霞鹜文楷 GB"',

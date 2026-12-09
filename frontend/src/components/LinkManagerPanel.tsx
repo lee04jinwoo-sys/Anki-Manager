@@ -441,7 +441,7 @@ export const LinkManagerPanel: React.FC<LinkManagerPanelProps> = ({
           ].map((t) => (
             <div key={t.label} className={`rounded-xl border bg-apple-card p-4 ${TILE_ACCENTS[t.accent].border}`}>
               <div className={`text-xs font-semibold ${TILE_ACCENTS[t.accent].label}`}>{t.label}</div>
-              <div className="mt-1 text-xl font-extrabold font-serif text-apple-heading">
+              <div className="mt-1 text-xl font-extrabold tracking-tight text-apple-heading">
                 {t.value}
                 <span className="ml-0.5 font-sans text-xs font-normal text-apple-secondary">{t.unit}</span>
               </div>

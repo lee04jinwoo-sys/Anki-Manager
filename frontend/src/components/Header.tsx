@@ -52,7 +52,7 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <h1 className="font-serif text-lg font-semibold tracking-tight text-apple-text">Anki Manager</h1>
+            <h1 className="text-lg font-semibold tracking-tight text-apple-text">Anki Manager</h1>
           </div>
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
