@@ -11,7 +11,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-os.environ["no_proxy"] = "*"
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
@@ -159,19 +158,28 @@ SENTENCE_BACK_TEMPLATE = r"""<style>
 
         ranges.sort(function(a, b) { return a.start - b.start; });
 
+        function escHtml(s) {
+          return String(s)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+        }
+
         var out = "";
         var lastIdx = 0;
         ranges.forEach(function(r) {
-          out += rawText.slice(lastIdx, r.start);
+          out += escHtml(rawText.slice(lastIdx, r.start));
           var label = r.word;
           if (r.pos) label += " (" + r.pos + ")";
           if (r.meaning) label += ": " + r.meaning;
-          var safeLabel = label.replace(/"/g, "&quot;");
+          var safeLabel = escHtml(label);
 
-          out += '<span class="linked-word" data-tooltip="' + safeLabel + '" title="' + safeLabel + '">' + rawText.slice(r.start, r.end) + '</span>';
+          out += '<span class="linked-word" data-tooltip="' + safeLabel + '" title="' + safeLabel + '">' + escHtml(rawText.slice(r.start, r.end)) + '</span>';
           lastIdx = r.end;
         });
-        out += rawText.slice(lastIdx);
+        out += escHtml(rawText.slice(lastIdx));
 
         textEl.innerHTML = out;
         textEl.setAttribute("data-linked-highlighted", "true");

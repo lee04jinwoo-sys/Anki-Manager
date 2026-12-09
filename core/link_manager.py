@@ -29,10 +29,24 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 
 
+class _ClosingConnection(sqlite3.Connection):
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        try:
+            return super().__exit__(exc_type, exc_val, exc_tb)
+        finally:
+            self.close()
+
+
+_WAL_INITIALIZED: set[str] = set()
+
+
 def get_db_connection() -> sqlite3.Connection:
-    conn = sqlite3.connect(str(DB_PATH), timeout=10.0)
+    db_str = str(DB_PATH)
+    conn = sqlite3.connect(db_str, timeout=10.0, factory=_ClosingConnection)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode = WAL;")
+    if db_str not in _WAL_INITIALIZED:
+        conn.execute("PRAGMA journal_mode = WAL;")
+        _WAL_INITIALIZED.add(db_str)
     conn.execute("PRAGMA busy_timeout = 5000;")
     conn.execute("PRAGMA synchronous = NORMAL;")
     return conn

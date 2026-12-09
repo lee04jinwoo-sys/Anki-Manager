@@ -89,6 +89,7 @@ class AnkiTTSFiller:
     def generate_gtts(cls, text, pbar=None):
         if not text: return "", "No Text"
         clean_text = clean_html(text)
+        path = None
         try:
             tts = gTTS(clean_text, lang=TTS_VOCAB_LANGUAGE, tld=TTS_VOCAB_TLD)
             # 고유한 파일명 생성 (uuid 추가)
@@ -98,15 +99,16 @@ class AnkiTTSFiller:
             with open(path, 'rb') as f:
                 b64_audio = base64.b64encode(f.read()).decode('utf-8')
             stored = AnkiConnector.invoke("storeMediaFile", filename=filename, data=b64_audio) or filename
-            
-            # 임시 파일 삭제
-            if os.path.exists(path):
-                os.remove(path)
-                
             return f"[sound:{stored}]", "gTTS"
         except Exception as e:
             _print(pbar, f"❌ gTTS 에러: {e}")
             return "", "Error"
+        finally:
+            if path and os.path.exists(path):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
 
     @classmethod
     def process_single_note(cls, note, tts_client, pbar, step_amt):
@@ -135,7 +137,7 @@ class AnkiTTSFiller:
 
     @classmethod
     def run_audio_addition(cls, pbar=None, step_points=0):
-        query = TARGET_NOTE_TYPES_FOR_AUDIO
+        query = f'({TARGET_NOTE_TYPES_FOR_AUDIO}) "소리:"'
         try:
             note_ids = AnkiConnector.find_notes(query=query)
         except Exception as e:

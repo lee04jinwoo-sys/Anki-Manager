@@ -1,8 +1,8 @@
 [Unit]
-Description=Daily restart of anki.service at 04:00 Toronto time
+Description=Daily restart of anki.service at 04:30 Toronto time (after anki-nightly)
 
 [Timer]
-OnCalendar=*-*-* 04:00:00 America/Toronto
+OnCalendar=*-*-* 04:30:00 America/Toronto
 Persistent=true
 
 [Install]

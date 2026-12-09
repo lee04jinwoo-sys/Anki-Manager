@@ -54,9 +54,23 @@ STOPWORDS = {
 }
 
 
+class _ClosingConnection(sqlite3.Connection):
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        try:
+            return super().__exit__(exc_type, exc_val, exc_tb)
+        finally:
+            self.close()
+
+
+_CORPUS_WAL_INITIALIZED: set[str] = set()
+
+
 def _get_corpus_connection() -> sqlite3.Connection:
-    conn = sqlite3.connect(str(CORPUS_DB_PATH), timeout=5.0)
-    conn.execute("PRAGMA journal_mode = WAL;")
+    db_str = str(CORPUS_DB_PATH)
+    conn = sqlite3.connect(db_str, timeout=5.0, factory=_ClosingConnection)
+    if db_str not in _CORPUS_WAL_INITIALIZED:
+        conn.execute("PRAGMA journal_mode = WAL;")
+        _CORPUS_WAL_INITIALIZED.add(db_str)
     conn.execute("PRAGMA synchronous = NORMAL;")
     return conn
 

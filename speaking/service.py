@@ -740,13 +740,15 @@ class SpeakingService:
             if row.get("added_note_id") is not None:
                 skipped += 1
                 continue
-            res = self.register_candidate(int(row["id"]))
+            res = self.register_candidate(int(row["id"]), notify=False)
             if not res.get("success"):
                 failed += 1
             elif res.get("duplicate") or res.get("already_added"):
                 skipped += 1
             else:
                 added += 1
+        if added > 0:
+            self._notify_anki_changed()
         parts = [f"{added}장 등록"]
         if skipped:
             parts.append(f"{skipped}장은 이미 있음")

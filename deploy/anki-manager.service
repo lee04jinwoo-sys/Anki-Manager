@@ -7,6 +7,8 @@ After=anki.service network-online.target
 User=ubuntu
 WorkingDirectory=/home/ubuntu/anki-manager
 # .env (GOOGLE_API_KEY) is read by load_dotenv from the project root
+EnvironmentFile=-/home/ubuntu/anki-manager/.env.telegram
+EnvironmentFile=-/home/ubuntu/anki-manager/data/telegram_chat.env
 ExecStart=/home/ubuntu/anki-manager/.venv/bin/uvicorn server:app --host 127.0.0.1 --port 8001
 Restart=on-failure
 RestartSec=10
