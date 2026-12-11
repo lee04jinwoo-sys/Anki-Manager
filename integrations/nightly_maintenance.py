@@ -101,6 +101,17 @@ def relink_chinese(scan, send):
         send(f"⚠️ Anki 밤 정리: 중국어 링크 재스캔 실패: {type(e).__name__}: {str(e)[:200]}")
 
 
+def relink_all(scan, send):
+    """영어·중국어 링크 전체 재스캔. 성공은 조용히, 실패는 언어별로 한 번 알리고 넘어간다."""
+    for lang, label in (("en", "영어"), ("zh", "중국어")):
+        try:
+            res = scan(lang)
+            logger.info("%s 링크 재스캔: %s", label, res.get("data"))
+        except Exception as e:
+            logger.warning("%s 링크 재스캔 실패: %s", label, e)
+            send(f"⚠️ Anki 밤 정리: {label} 링크 재스캔 실패: {type(e).__name__}: {str(e)[:200]}")
+
+
 def _count():
     from integrations.anki_connect import AnkiConnector
     return {k: len(AnkiConnector.invoke("findNotes", query=q)) for k, q in QUERIES.items()}
@@ -137,7 +148,7 @@ def main():
         notify(f"❌ Anki 밤 정리 실패: {type(e).__name__}: {str(e)[:200]}")
         raise
     finally:
-        relink_chinese(scan=_scan, send=notify)
+        relink_all(scan=_scan, send=notify)
 
 
 if __name__ == "__main__":

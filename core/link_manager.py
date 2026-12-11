@@ -199,6 +199,8 @@ def _cached_build_regex(word_or_idiom: str) -> Optional[re.Pattern]:
 # Leech 목록: 페이지 넘김·검색마다 카드 2천여 장의 cardsInfo를 다시 받지 않도록 잠깐 재사용한다.
 _LEECH_CACHE_TTL = 60.0
 _leech_cache: Dict[str, Tuple[float, List[Dict[str, Any]]]] = {}
+# 실시간 문장 매칭 폴백용 vocab_cache 역색인 캐시: (db_path, lang) -> ((count, max_updated_at), index_data)
+_vocab_live_cache: Dict[Tuple[str, str], Tuple[Tuple[int, str], Any]] = {}
 
 
 class LinkManager:
@@ -633,6 +635,87 @@ class LinkManager:
             return [dict(row) for row in cursor.fetchall()]
 
     @classmethod
+    def _get_live_vocab_index(cls, conn: sqlite3.Connection, lang: str) -> Any:
+        cache_key = (str(DB_PATH), lang)
+        sig_row = conn.execute(
+            "SELECT COUNT(*), COALESCE(MAX(updated_at), '') FROM vocab_cache WHERE lang = ?",
+            (lang,),
+        ).fetchone()
+        sig = (int(sig_row[0]), str(sig_row[1]))
+        cached = _vocab_live_cache.get(cache_key)
+        if cached and cached[0] == sig:
+            return cached[1]
+
+        rows = conn.execute(
+            "SELECT note_id, word, meaning, pos FROM vocab_cache WHERE lang = ?",
+            (lang,),
+        ).fetchall()
+
+        if lang == "zh":
+            by_word: Dict[str, Dict[str, str]] = {}
+            for r in rows:
+                w = r["word"]
+                if w:
+                    by_word[w] = {"word": w, "meaning": r["meaning"] or "", "pos": r["pos"] or ""}
+            index_data = (ChineseMatcher(by_word.keys()), by_word)
+        else:
+            by_kw: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+            always_check: List[Dict[str, Any]] = []
+            for r in rows:
+                w = r["word"]
+                if not w:
+                    continue
+                rgx = PatternMatcher.build_regex(w)
+                if not rgx:
+                    continue
+                kws = PatternMatcher.get_index_keywords(w)
+                entry = {
+                    "word": w,
+                    "meaning": r["meaning"] or "",
+                    "pos": r["pos"] or "",
+                    "regex": rgx,
+                    "keywords": frozenset(kws),
+                }
+                if kws:
+                    by_kw[kws[0]].append(entry)
+                else:
+                    always_check.append(entry)
+            index_data = (dict(by_kw), always_check)
+
+        _vocab_live_cache[cache_key] = (sig, index_data)
+        return index_data
+
+    @classmethod
+    def _match_sentence_live(cls, conn: sqlite3.Connection, cleaned: str, lang: str) -> List[Dict[str, Any]]:
+        if not cleaned:
+            return []
+        index_data = cls._get_live_vocab_index(conn, lang)
+        if lang == "zh":
+            matcher, by_word = index_data
+            tokens = matcher.tokens(cleaned)
+            return [info for w, info in by_word.items() if matcher.contains(w, tokens)]
+
+        by_kw, always_check = index_data
+        sent_keys = {PatternMatcher.index_key(t) for t in re.findall(r"\b[a-zA-Z'-]+\b", cleaned.lower())}
+        candidates: List[Dict[str, Any]] = list(always_check)
+        for k in sent_keys:
+            if k in by_kw:
+                candidates.extend(by_kw[k])
+
+        matched: List[Dict[str, Any]] = []
+        seen_words: Set[str] = set()
+        for entry in candidates:
+            w = entry["word"]
+            if w in seen_words:
+                continue
+            if entry["keywords"] and not entry["keywords"].issubset(sent_keys):
+                continue
+            if entry["regex"].search(cleaned):
+                seen_words.add(w)
+                matched.append({"word": w, "meaning": entry["meaning"], "pos": entry["pos"]})
+        return matched
+
+    @classmethod
     def get_linked_vocab_for_sentence(cls, sentence_text: str, lang: str = "en") -> List[Dict[str, Any]]:
         init_db()
         cleaned = clean_text(sentence_text).strip()
@@ -645,14 +728,16 @@ class LinkManager:
                 WHERE lower(l.sentence_text) = lower(?) AND l.lang = ?
             """, (lang, cleaned, lang))
             rows = cursor.fetchall()
-            return [
-                {
-                    "word": row["vocab_word"],
-                    "meaning": row["meaning"] or "",
-                    "pos": row["pos"] or ""
-                }
-                for row in rows
-            ]
+            if rows:
+                return [
+                    {
+                        "word": row["vocab_word"],
+                        "meaning": row["meaning"] or "",
+                        "pos": row["pos"] or ""
+                    }
+                    for row in rows
+                ]
+            return cls._match_sentence_live(conn, cleaned, lang)
 
     @classmethod
     def get_random_unlinked_vocab(cls, count: int = 20, lang: str = "en") -> List[Dict[str, Any]]:

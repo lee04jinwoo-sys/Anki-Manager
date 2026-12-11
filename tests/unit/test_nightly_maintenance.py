@@ -117,7 +117,7 @@ def test_main_relinks_even_when_cleanup_fails(monkeypatch):
         raise RuntimeError("cleanup broke")
 
     monkeypatch.setattr(nm, "run", failing_run)
-    monkeypatch.setattr(nm, "relink_chinese", lambda scan, send: order.append("relink"))
+    monkeypatch.setattr(nm, "relink_all", lambda scan, send: order.append("relink"))
     with pytest.raises(RuntimeError):
         nm.main()
     assert order == ["run", "relink"]
