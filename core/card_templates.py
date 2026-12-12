@@ -9,21 +9,23 @@ from pathlib import Path
 
 from config import MODEL_ZH_SENTENCE
 from integrations.anki_connect import AnkiConnector
+from scripts.update_sentence_highlight import SENTENCE_BACK_TEMPLATE
 
 BADGE_BASE_URL = "http://127.0.0.1:8011"
 
 _ZH_CORE = (Path(__file__).resolve().parent.parent / "scripts" / "zh_highlight_core.js").read_text(encoding="utf-8")
 _ZH_CORE = _ZH_CORE.split('if (typeof module !== "undefined"')[0].strip()
 
+# 강조·말풍선 모양은 영어 문장 카드의 스타일 블록을 그대로 쓴다.
+_LINKED_WORD_STYLE = re.search(
+    r"<style>\s*/\* --- Linked Expression.*?</style>", SENTENCE_BACK_TEMPLATE, re.DOTALL
+).group(0)
+
 ZH_MARK_START = "<!-- ANKI_LINK_MANAGER_ZH -->"
 ZH_MARK_END = "<!-- /ANKI_LINK_MANAGER_ZH -->"
 ZH_SPAN = '<span id="alm-zh-sentence-text">{{문장}}</span>'
 
-ZH_BLOCK = ZH_MARK_START + """
-<style>
-.linked-word { color: #b91c1c; border-bottom: 1px dotted currentColor; cursor: help; }
-.nightMode .linked-word, .night_mode .linked-word { color: #f87171; }
-</style>
+ZH_BLOCK = ZH_MARK_START + "\n" + _LINKED_WORD_STYLE + """
 <script>
 (function() {
 """ + _ZH_CORE + """

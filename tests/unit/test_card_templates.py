@@ -94,3 +94,14 @@ def test_apply_english_retarget_touches_only_cards_that_use_the_badge(monkeypatc
     assert by_name["English Grammar"]["Card 1"]["Back"] == "plain"
     assert "127.0.0.1:8011" in by_name["English Grammar"]["Card 3"]["Back"]
     assert "127.0.0.1:8011" in by_name["English Sentence"]["Card 1"]["Back"]
+
+
+def test_zh_badge_uses_the_same_tooltip_style_as_english():
+    """중국어 말풍선·강조 모양은 영어 문장 카드와 같은 스타일 블록이어야 한다."""
+    from scripts.update_sentence_highlight import SENTENCE_BACK_TEMPLATE
+    start = SENTENCE_BACK_TEMPLATE.index("<style>\n/* --- Linked Expression")
+    english_style = SENTENCE_BACK_TEMPLATE[start:SENTENCE_BACK_TEMPLATE.index("</style>", start) + len("</style>")]
+    out = ct.inject_zh_sentence_badge(ZH_BACK)
+    assert english_style in out
+    assert ".linked-word[data-tooltip]:hover::after" in out
+    assert "#b91c1c" not in out
