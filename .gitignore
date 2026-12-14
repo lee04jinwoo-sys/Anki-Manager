@@ -34,6 +34,8 @@ Thumbs.db
 # Local data and backups
 data/backups/
 data/*.db
+data/*.db-shm
+data/*.db-wal
 scripts/__pycache__/
 
 # One-off migration logs
