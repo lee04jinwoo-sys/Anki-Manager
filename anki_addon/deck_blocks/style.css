@@ -1,4 +1,7 @@
-/* deck_blocks: 2열 컬러 타일. 할 게 남은 덱은 진한 색, 끝난 덱은 옅은 색. */
+/* deck_blocks: 2열 컬러 타일. 모든 타일을 진한 색으로 칠하고, 끝난 덱은 숫자 대신 Done만 표시한다. */
+/* Anki 기본 흰 상자(.fancy table)와 행 hover 배경을 타일이 든 표에서만 끈다 */
+table:has(.db-root) { border: 0 !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; }
+tr:has(> .db-host) td, tr:has(> .db-host):hover td { background: transparent !important; }
 .db-host { padding: 0 !important; border: 0 !important; }
 .db-root {
   width: min(900px, 92vw);
@@ -29,17 +32,11 @@
   transition: transform .12s ease, filter .12s ease;
 }
 .db-tile:hover { transform: translateY(-2px); filter: brightness(1.05); }
-.db-tile.current { box-shadow: 0 0 0 3px var(--db-card), 0 0 0 6px var(--t); }
-
-.db-tile.done { background: color-mix(in srgb, var(--t) 13%, var(--db-card)); color: var(--t); }
-.db-tile.done:hover { filter: none; background: color-mix(in srgb, var(--t) 20%, var(--db-card)); }
-
 .db-tile-head { display: flex; align-items: center; justify-content: space-between; min-height: 22px; }
 .db-parent { font-size: 13px; font-weight: 600; opacity: .8; letter-spacing: .02em; }
 
 .db-gear { opacity: 0; padding: 4px; border-radius: 8px; transition: opacity .12s; }
 .db-gear img { width: 16px; height: 16px; display: block; filter: brightness(0) invert(1); }
-.db-tile.done .db-gear img { filter: none; }
 .db-tile:hover .db-gear { opacity: .85; }
 .db-gear:hover { opacity: 1 !important; background: rgba(255,255,255,.2); }
 
@@ -50,10 +47,8 @@
 .db-donemark { font-size: 20px; font-weight: 700; margin-top: 18px; opacity: .9; }
 
 .db-subs { list-style: none; margin: 14px 0 0; padding: 8px 0 0; border-top: 1px solid rgba(255,255,255,.28); }
-.db-tile.done .db-subs { border-top-color: color-mix(in srgb, var(--t) 25%, transparent); }
 .db-sub { display: flex; align-items: center; gap: 8px; padding: 5px 8px; margin: 0 -8px; border-radius: 10px; }
 .db-sub:hover { background: rgba(255,255,255,.18); }
-.db-tile.done .db-sub:hover { background: color-mix(in srgb, var(--t) 14%, transparent); }
 .db-sub-name { flex: 1; font-size: 15px; font-weight: 500; }
 .db-sub.depth-2 { padding-left: 24px; }
 .db-sub.depth-3 { padding-left: 40px; }
