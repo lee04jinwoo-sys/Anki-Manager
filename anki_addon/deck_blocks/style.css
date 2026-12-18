@@ -1,82 +1,64 @@
-/* deck_blocks: 덱 목록을 2열 큰 블록으로. 색은 Anki 변수(--canvas-elevated 등)를 써서 다크 모드를 따라간다. */
+/* deck_blocks: 2열 컬러 타일. 할 게 남은 덱은 진한 색, 끝난 덱은 옅은 색. */
 .db-host { padding: 0 !important; border: 0 !important; }
 .db-root {
-  width: min(960px, 92vw);
-  margin: 8px auto 28px;
+  width: min(900px, 92vw);
+  margin: 12px auto 28px;
   text-align: left;
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
-  --db-new: var(--state-new, #3b82f6);
-  --db-learn: var(--state-learn, #f97316);
-  --db-due: var(--state-review, #16a34a);
   --db-card: var(--canvas-elevated, #fff);
-  --db-line: var(--border-subtle, #e4e4e4);
-  --db-muted: var(--fg-faint, #afafaf);
 }
 
-.db-legend { display: flex; gap: 6px; justify-content: flex-end; margin: 0 4px 6px; }
-.db-legend .db-pill { min-width: 0; padding: 2px 10px; font-size: 12px; }
+.db-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 
-.db-section { margin-top: 22px; }
-.db-section-head {
-  display: flex; align-items: center; gap: 12px;
-  padding: 6px 6px 10px; cursor: pointer;
-}
-.db-section-name { font-size: 26px; font-weight: 750; letter-spacing: -0.01em; flex: 1; }
-.db-section-head .db-counts { margin: 0; }
-.db-section-head.current .db-section-name { text-decoration: underline 3px var(--db-new); text-underline-offset: 6px; }
+.c0 { --t: #4c7ef3; }
+.c1 { --t: #ef6f5e; }
+.c2 { --t: #2fae7a; }
+.c3 { --t: #e8903a; }
+.c4 { --t: #8b6ce8; }
+.c5 { --t: #1fa6b8; }
 
-.db-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.db-card {
-  background: var(--db-card);
-  border: 1px solid var(--db-line);
-  border-radius: 18px;
-  padding: 20px 22px 16px;
-  min-height: 132px;
-  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 14px rgba(0,0,0,.05);
-  cursor: pointer;
-  transition: transform .12s ease, box-shadow .12s ease;
-}
-.db-card:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(0,0,0,.06), 0 10px 24px rgba(0,0,0,.09); }
-.db-card.current { border: 2px solid var(--db-new); padding: 19px 21px 15px; }
-
-.db-card-head { display: flex; align-items: center; gap: 8px; }
-.db-name { font-size: 24px; font-weight: 700; flex: 1; letter-spacing: -0.01em; }
-
-.db-gear { opacity: 0; transition: opacity .12s; cursor: pointer; padding: 4px; border-radius: 8px; }
-.db-gear img { width: 18px; height: 18px; display: block; }
-.db-card:hover .db-gear, .db-section-head:hover .db-gear { opacity: .7; }
-.db-gear:hover { opacity: 1 !important; background: var(--db-line); }
-
-.db-counts { display: flex; gap: 6px; margin: 12px 0 4px; }
-.db-pill {
-  display: inline-block; min-width: 30px; text-align: center;
-  padding: 3px 9px; border-radius: 999px;
-  font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums;
+.db-tile {
+  position: relative;
+  display: flex; flex-direction: column;
+  min-height: 168px;
+  padding: 16px 18px 14px;
+  border-radius: 22px;
+  background: var(--t);
   color: #fff;
+  cursor: pointer;
+  transition: transform .12s ease, filter .12s ease;
 }
-.db-pill.new { background: var(--db-new); }
-.db-pill.learn { background: var(--db-learn); }
-.db-pill.due { background: var(--db-due); }
-.db-pill.zero { background: transparent; color: var(--db-muted); font-weight: 500; }
-.db-done { color: var(--db-due); font-size: 15px; font-weight: 600; opacity: .75; padding: 3px 2px; }
-.db-sub .db-done { font-size: 12px; opacity: .55; }
+.db-tile:hover { transform: translateY(-2px); filter: brightness(1.05); }
+.db-tile.current { box-shadow: 0 0 0 3px var(--db-card), 0 0 0 6px var(--t); }
 
-.db-subs { list-style: none; margin: 12px 0 0; padding: 8px 0 0; border-top: 1px solid var(--db-line); }
-.db-sub {
-  display: flex; align-items: center; gap: 8px;
-  padding: 6px 8px; border-radius: 10px; cursor: pointer;
-}
-.db-sub:hover { background: var(--db-line); }
-.db-sub-name { flex: 1; font-size: 16px; }
-.db-sub.depth-2 { padding-left: 26px; }
-.db-sub.depth-3 { padding-left: 44px; }
-.db-sub.depth-2 .db-sub-name, .db-sub.depth-3 .db-sub-name { font-size: 14px; opacity: .85; }
-.db-sub .db-counts { margin: 0; gap: 2px; }
-.db-sub .db-pill { min-width: 24px; padding: 1px 6px; font-size: 12px; }
+.db-tile.done { background: color-mix(in srgb, var(--t) 13%, var(--db-card)); color: var(--t); }
+.db-tile.done:hover { filter: none; background: color-mix(in srgb, var(--t) 20%, var(--db-card)); }
+
+.db-tile-head { display: flex; align-items: center; justify-content: space-between; min-height: 22px; }
+.db-parent { font-size: 13px; font-weight: 600; opacity: .8; letter-spacing: .02em; }
+
+.db-gear { opacity: 0; padding: 4px; border-radius: 8px; transition: opacity .12s; }
+.db-gear img { width: 16px; height: 16px; display: block; filter: brightness(0) invert(1); }
+.db-tile.done .db-gear img { filter: none; }
+.db-tile:hover .db-gear { opacity: .85; }
+.db-gear:hover { opacity: 1 !important; background: rgba(255,255,255,.2); }
+
+.db-name { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; margin-top: 2px; }
+
+.db-total { font-size: 52px; font-weight: 800; line-height: 1; margin-top: 14px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.db-break { font-size: 13px; font-weight: 500; opacity: .85; margin-top: 6px; }
+.db-donemark { font-size: 20px; font-weight: 700; margin-top: 18px; opacity: .9; }
+
+.db-subs { list-style: none; margin: 14px 0 0; padding: 8px 0 0; border-top: 1px solid rgba(255,255,255,.28); }
+.db-tile.done .db-subs { border-top-color: color-mix(in srgb, var(--t) 25%, transparent); }
+.db-sub { display: flex; align-items: center; gap: 8px; padding: 5px 8px; margin: 0 -8px; border-radius: 10px; }
+.db-sub:hover { background: rgba(255,255,255,.18); }
+.db-tile.done .db-sub:hover { background: color-mix(in srgb, var(--t) 14%, transparent); }
+.db-sub-name { flex: 1; font-size: 15px; font-weight: 500; }
+.db-sub.depth-2 { padding-left: 24px; }
+.db-sub.depth-3 { padding-left: 40px; }
+.db-sub.depth-2 .db-sub-name, .db-sub.depth-3 .db-sub-name { font-size: 13px; opacity: .85; }
+.db-sub-n { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.db-sub-n:not(:empty) { background: rgba(255,255,255,.25); padding: 1px 8px; border-radius: 999px; }
 
 @media (max-width: 640px) { .db-grid { grid-template-columns: 1fr; } }

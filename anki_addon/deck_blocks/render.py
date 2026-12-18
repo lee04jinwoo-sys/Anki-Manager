@@ -1,41 +1,38 @@
-"""덱 트리를 2열 블록 HTML로 바꾼다. aqt에 의존하지 않는 순수 함수라 테스트할 수 있다.
+"""덱 트리를 2열 컬러 타일 HTML로 바꾼다. aqt에 의존하지 않는 순수 함수라 테스트할 수 있다.
 
 구조:
-- 하위 덱이 있는 최상위 덱 → 섹션 제목
-- 그 바로 아래 덱 → 큰 블록 (2열 그리드)
-- 더 깊은 덱 → 블록 안의 목록 (깊이마다 들여쓰기)
-- 하위 덱이 없는 최상위 덱 → 제목 없는 그리드의 블록
+- 섹션 제목 없이 그리드 하나에 타일을 깐다.
+- 타일 = 최상위 덱의 바로 아래 덱. 하위 덱이 없는 최상위 덱은 그 자체가 타일.
+- 타일 위에 소속 최상위 덱 이름을 작게, 가운데 남은 카드 수를 크게 보여준다.
+- 더 깊은 덱은 타일 안의 목록 (깊이마다 들여쓰기).
+- 남은 카드가 없는 타일은 done으로 표시해 옅게 그린다.
+- 이름 앞 번호("1.1. ")는 화면에서만 뗀다.
 
 node는 Anki의 DeckTreeNode처럼 deck_id, name, children, new_count,
 learn_count, review_count 속성을 가진 객체면 된다.
 """
 from __future__ import annotations
 
+import re
 from html import escape
 from pathlib import Path
 
+PALETTE_SIZE = 6  # style.css의 .c0 ~ .c5
 _CSS_PATH = Path(__file__).with_name("style.css")
+_NUM_PREFIX = re.compile(r"^\d+(?:\.\d+)*\.?\s+")
 
 
 def _css() -> str:
     return _CSS_PATH.read_text(encoding="utf-8") if _CSS_PATH.exists() else ""
 
 
-def _pill(kind: str, n: int) -> str:
-    cls = f"db-pill {kind}" + ("" if n else " zero")
-    return f'<span class="{cls}">{n}</span>'
+def _label(name: str) -> str:
+    stripped = _NUM_PREFIX.sub("", name)
+    return escape(stripped or name)
 
 
-def _counts(n) -> str:
-    if not (n.new_count or n.learn_count or n.review_count):
-        return '<div class="db-counts"><span class="db-done">✓ Done</span></div>'
-    return (
-        '<div class="db-counts">'
-        + _pill("new", n.new_count)
-        + _pill("learn", n.learn_count)
-        + _pill("due", n.review_count)
-        + "</div>"
-    )
+def _total(n) -> int:
+    return n.new_count + n.learn_count + n.review_count
 
 
 def _gear(did: int) -> str:
@@ -51,71 +48,65 @@ def _subs(children, depth: int, hidden: set[int]) -> list[str]:
     for c in children:
         if c.deck_id in hidden:
             continue
+        t = _total(c)
         out.append(
             f'<li class="db-sub depth-{depth}" '
             f"onclick=\"event.stopPropagation(); return pycmd('open:{c.deck_id}');\">"
-            f'<span class="db-sub-name">{escape(c.name)}</span>'
-            f"{_counts(c)}</li>"
+            f'<span class="db-sub-name">{_label(c.name)}</span>'
+            f'<span class="db-sub-n">{t if t else ""}</span></li>'
         )
         out.extend(_subs(c.children, depth + 1, hidden))
     return out
 
 
-def _card(n, current_id: int, hidden: set[int]) -> str:
-    cls = "db-card current" if n.deck_id == current_id else "db-card"
+def _tile(n, color: int, parent: str | None, current_id: int, hidden: set[int]) -> str:
+    total = _total(n)
+    cls = f"db-tile c{color % PALETTE_SIZE}"
+    if not total:
+        cls += " done"
+    if n.deck_id == current_id:
+        cls += " current"
+
+    parent_html = f'<span class="db-parent">{_label(parent)}</span>' if parent else "<span></span>"
+    if total:
+        parts = [
+            f"{label} {v}"
+            for label, v in (("New", n.new_count), ("Learn", n.learn_count), ("Due", n.review_count))
+            if v
+        ]
+        body = f'<div class="db-total">{total}</div><div class="db-break">{" · ".join(parts)}</div>'
+    else:
+        body = '<div class="db-donemark">✓ Done</div>'
+
     subs = _subs(n.children, 1, hidden)
     sub_html = f'<ul class="db-subs">{"".join(subs)}</ul>' if subs else ""
     return (
         f'<div class="{cls}" data-did="{n.deck_id}" '
         f"onclick=\"return pycmd('open:{n.deck_id}');\">"
-        '<div class="db-card-head">'
-        f'<span class="db-name">{escape(n.name)}</span>{_gear(n.deck_id)}'
-        "</div>"
-        f"{_counts(n)}{sub_html}</div>"
+        f'<div class="db-tile-head">{parent_html}{_gear(n.deck_id)}</div>'
+        f'<span class="db-name">{_label(n.name)}</span>'
+        f"{body}{sub_html}</div>"
     )
-
-
-def _grid(cards: list[str]) -> str:
-    return f'<div class="db-grid">{"".join(cards)}</div>'
 
 
 def render_tree(root, current_id: int, hidden_ids: set[int] | None = None) -> str:
     hidden = set(hidden_ids or ())
-    parts: list[str] = []
-    loose: list[str] = []  # 하위 덱이 없는 최상위 덱
-
+    entries: list[tuple[object, str | None]] = []
     for top in root.children:
         if top.deck_id in hidden:
             continue
         kids = [c for c in top.children if c.deck_id not in hidden]
-        if not kids:
-            loose.append(_card(top, current_id, hidden))
-            continue
-        if loose:
-            parts.append(_grid(loose))
-            loose = []
-        cur = " current" if top.deck_id == current_id else ""
-        parts.append(
-            '<div class="db-section">'
-            f'<div class="db-section-head{cur}" '
-            f"onclick=\"return pycmd('open:{top.deck_id}');\">"
-            f'<span class="db-section-name">{escape(top.name)}</span>'
-            f"{_counts(top)}{_gear(top.deck_id)}</div>"
-            + _grid([_card(c, current_id, hidden) for c in kids])
-            + "</div>"
-        )
-    if loose:
-        parts.append(_grid(loose))
+        if kids:
+            entries.extend((k, top.name) for k in kids)
+        else:
+            entries.append((top, None))
 
-    legend = (
-        '<div class="db-legend">'
-        '<span class="db-pill new">New</span>'
-        '<span class="db-pill learn">Learn</span>'
-        '<span class="db-pill due">Due</span></div>'
-    )
+    tiles = [
+        _tile(n, i, parent, current_id, hidden) for i, (n, parent) in enumerate(entries)
+    ]
     return (
         '<tr><td colspan="6" class="db-host">'
         f"<style>{_css()}</style>"
-        f'<div class="db-root">{legend}{"".join(parts)}</div>'
+        f'<div class="db-root"><div class="db-grid">{"".join(tiles)}</div></div>'
         "</td></tr>"
     )

@@ -1,4 +1,4 @@
-"""anki_addon/deck_blocks/render.py — 덱 목록을 2열 블록 HTML로 바꾸는 순수 함수 테스트.
+"""anki_addon/deck_blocks/render.py — 덱 목록을 2열 컬러 타일 HTML로 바꾸는 순수 함수 테스트.
 
 애드온 패키지의 __init__.py는 aqt를 import하므로, render.py만 경로로 불러온다.
 """
@@ -31,47 +31,86 @@ def tree():
     chinese = node(12, "1.2. Chinese", [node(121, "Sentence"), node(122, "Vocabulary")])
     language = node(1001, "1. Language", [english, chinese], new=3, due=7)
     chess = node(31, "Chess", [
-        node(311, "Endgames", [node(3111, "Rook")]),
+        node(311, "Endgames", [node(3111, "Rook", learn=2)], learn=2),
         node(312, "My Blunders"),
-    ])
-    etc = node(3, "3. Etc", [chess, node(32, "Hanja"), node(33, "Japanese")])
+    ], learn=2)
+    etc = node(3, "3. Etc", [chess, node(32, "Hanja"), node(33, "Japanese")], learn=2)
     return node(0, "", [language, etc])
 
 
-def cards(html):
-    return re.findall(r'<div class="db-card[^"]*" data-did="(\d+)"', html)
+def tiles(html):
+    return re.findall(r'<div class="db-tile[^"]*" data-did="(\d+)"', html)
 
 
-def test_top_level_decks_become_section_headers():
+def tile(html, did):
+    start = html.index(f'data-did="{did}"')
+    nxt = html.find('<div class="db-tile c', start)
+    return html[start: nxt if nxt != -1 else len(html)]
+
+
+def test_no_section_headers_only_one_flat_grid():
     html = render.render_tree(tree(), current_id=0)
-    assert html.count('class="db-section"') == 2
-    assert "1. Language" in html and "3. Etc" in html
-    assert "pycmd('open:1001')" in html
+    assert "db-section" not in html
+    assert html.count('class="db-grid"') == 1
 
 
-def test_second_level_decks_become_cards_in_a_grid():
+def test_second_level_decks_and_top_level_leaves_become_tiles_in_order():
     html = render.render_tree(tree(), current_id=0)
-    assert cards(html) == ["11", "12", "31", "32", "33"]
-    assert html.count('class="db-grid"') == 2
+    assert tiles(html) == ["11", "12", "31", "32", "33"]
+    leaf_root = node(0, "", [node(5, "Solo", due=2), node(6, "Other")])
+    assert tiles(render.render_tree(leaf_root, current_id=0)) == ["5", "6"]
 
 
-def test_deeper_decks_are_listed_inside_their_card():
+def test_tile_shows_parent_label_and_name_without_number_prefix():
     html = render.render_tree(tree(), current_id=0)
-    english = html.split('data-did="11"')[1].split('data-did="12"')[0]
+    t = tile(html, 11)
+    assert '<span class="db-parent">Language</span>' in t
+    assert '<span class="db-name">English</span>' in t
+    assert "1.1." not in t
+
+
+def test_top_level_leaf_tile_has_no_parent_label():
+    html = render.render_tree(node(0, "", [node(5, "Solo", due=2)]), current_id=0)
+    assert 'class="db-parent"' not in html
+
+
+def test_big_number_is_total_remaining_with_breakdown():
+    html = render.render_tree(tree(), current_id=0)
+    t = tile(html, 11).split('<ul class="db-subs">')[0]
+    assert '<div class="db-total">10</div>' in t
+    assert "New 3" in t and "Due 7" in t
+    assert "Learn" not in t  # 0인 항목은 생략
+
+
+def test_tiles_get_cycling_colors_in_order():
+    html = render.render_tree(tree(), current_id=0)
+    colors = re.findall(r'<div class="db-tile (c\d)', html)
+    assert colors == ["c0", "c1", "c2", "c3", "c4"]
+    many = node(0, "", [node(i, f"D{i}", due=1) for i in range(1, 10)])
+    colors = re.findall(r'<div class="db-tile (c\d)', render.render_tree(many, current_id=0))
+    assert colors[render.PALETTE_SIZE] == "c0"  # 팔레트 끝나면 처음 색으로
+
+
+def test_finished_tile_is_marked_done():
+    html = render.render_tree(tree(), current_id=0)
+    assert re.search(r'<div class="db-tile c\d done" data-did="12"', html)
+    t = tile(html, 12)
+    assert "✓ Done" in t
+    assert "db-total" not in t
+    assert not re.search(r'<div class="db-tile c\d done" data-did="11"', html)
+
+
+def test_subdecks_are_listed_inside_tile_with_depth():
+    html = render.render_tree(tree(), current_id=0)
+    english = tile(html, 11)
     for did in (111, 112, 113):
         assert f"pycmd('open:{did}')" in english
-    chess = html.split('data-did="31"')[1].split('data-did="32"')[0]
-    # 3단계(Rook)도 들여쓰기 한 단계 더해서 카드 안에 나온다
+    chess = tile(html, 31)
     assert "pycmd('open:3111')" in chess
     assert 'class="db-sub depth-2"' in chess
-
-
-def test_counts_show_numbers_and_zero_is_muted():
-    html = render.render_tree(tree(), current_id=0)
-    english = html.split('data-did="11"')[1].split('data-did="12"')[0]
-    assert '<span class="db-pill new">3</span>' in english
-    assert '<span class="db-pill due">7</span>' in english
-    assert '<span class="db-pill learn zero">0</span>' in english
+    assert '<span class="db-sub-n">2</span>' in chess
+    # 남은 카드가 없는 하위 덱은 숫자 자리를 비운다
+    assert '<span class="db-sub-n"></span>' in english
 
 
 def test_gear_button_opens_options_without_opening_deck():
@@ -83,7 +122,8 @@ def test_gear_button_opens_options_without_opening_deck():
 
 def test_current_deck_is_marked():
     html = render.render_tree(tree(), current_id=12)
-    assert '<div class="db-card current" data-did="12"' in html
+    assert re.search(r'<div class="db-tile c\d[^"]* current" data-did="12"', html)
+    assert not re.search(r'<div class="db-tile c\d[^"]* current" data-did="11"', html)
 
 
 def test_names_are_escaped():
@@ -93,17 +133,10 @@ def test_names_are_escaped():
     assert "&lt;script&gt;x" in html
 
 
-def test_top_level_leaf_decks_become_cards_without_header():
-    root = node(0, "", [node(5, "Solo", due=2), node(6, "Other")])
-    html = render.render_tree(root, current_id=0)
-    assert 'class="db-section"' not in html
-    assert cards(html) == ["5", "6"]
-
-
 def test_hidden_decks_are_skipped():
     root = node(0, "", [node(1, "Default"), node(5, "Solo")])
     html = render.render_tree(root, current_id=0, hidden_ids={1})
-    assert cards(html) == ["5"]
+    assert tiles(html) == ["5"]
 
 
 def test_output_is_wrapped_as_a_single_table_row():
@@ -111,14 +144,3 @@ def test_output_is_wrapped_as_a_single_table_row():
     html = render.render_tree(tree(), current_id=0)
     assert html.startswith("<tr><td")
     assert html.rstrip().endswith("</td></tr>")
-
-
-def test_all_zero_deck_shows_done_instead_of_zero_pills():
-    html = render.render_tree(tree(), current_id=0)
-    chinese = html.split('data-did="12"')[1].split('data-did="31"')[0]
-    assert "db-pill" not in chinese
-    assert 'class="db-done"' in chinese
-    # 숫자가 하나라도 있으면 Done 표시 없이 배지를 그대로 보여준다
-    english = html.split('data-did="11"')[1].split('data-did="12"')[0]
-    head = english.split('<ul class="db-subs">')[0]
-    assert 'class="db-done"' not in head
