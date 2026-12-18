@@ -64,3 +64,13 @@ utils/                    덱 이동, 중복 정리, 품사, 디자인 백업, �
 scripts/                  일회성 마이그레이션·점검 스크립트
 frontend/                 React 19 + Vite + Tailwind
 ```
+
+## 데스크톱 애드온: Deck Blocks
+
+`anki_addon/deck_blocks/`는 Anki 데스크톱 메인 화면(덱 목록)을 2열 큰 블록으로 바꾸는 애드온이다. 화면만 바꾸고 카드·복습 데이터는 건드리지 않는다. 렌더링에 실패하면 기본 목록이 그대로 나온다.
+
+- 하위 덱이 있는 최상위 덱은 섹션 제목, 그 아래 덱은 블록, 더 깊은 덱은 블록 안의 목록으로 나온다.
+- 남은 카드가 없는 덱은 숫자 대신 `✓ Done`으로 표시한다.
+- 덱 끌어서 옮기기와 접기/펼치기는 이 화면에서 쓸 수 없다. 덱을 옮기려면 Browse의 덱 목록을 쓰거나 애드온을 잠시 끈다.
+- 설치: `ln -s "$PWD/anki_addon/deck_blocks" ~/Library/Application\ Support/Anki2/addons21/deck_blocks` 후 Anki 재시작
+- 아이폰(AnkiMobile)은 애드온을 지원하지 않아 적용되지 않는다.
