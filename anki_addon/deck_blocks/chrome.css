@@ -1,0 +1,22 @@
+/* 상단 메뉴(Decks/Add/...)와 덱 목록 하단 버튼을 타일과 같은 톤의 알약 버튼으로 */
+body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif !important; }
+
+body.fancy .toolbar, body.fancy:not(.flat) .toolbar, body.fancy:not(.flat) .toolbar:hover {
+  background: transparent !important; box-shadow: none !important; backdrop-filter: none !important;
+  border-radius: 0; padding: 10px 0 4px;
+}
+body .toolbar .hitem, #outer button {
+  margin: 0 3px !important; padding: 7px 17px !important;
+  border: 0 !important; border-radius: 999px !important; box-shadow: none !important;
+  background: color-mix(in srgb, var(--fg) 8%, transparent) !important;
+  color: var(--fg) !important;
+  font-family: inherit !important; font-size: 14px !important; font-weight: 650 !important;
+  text-decoration: none !important; cursor: pointer;
+  transition: background .12s ease, color .12s ease;
+}
+body .toolbar .hitem:hover, #outer button:hover { background: #4c7ef3 !important; color: #fff !important; }
+body .toolbar .hitem:active, #outer button:active { filter: brightness(.92); }
+
+/* 동기화할 것이 있으면 파랑, 전체 동기화가 필요하면 코랄 */
+body .toolbar .hitem.normal-sync { background: #4c7ef3 !important; color: #fff !important; }
+body .toolbar .hitem.full-sync { background: #ef6f5e !important; color: #fff !important; }

@@ -19,11 +19,20 @@ from pathlib import Path
 
 PALETTE_SIZE = 6  # style.css의 .c0 ~ .c5
 _CSS_PATH = Path(__file__).with_name("style.css")
+_CHROME_PATH = Path(__file__).with_name("chrome.css")
+_CHROME_CONTEXTS = {"TopToolbar", "DeckBrowserBottomBar"}
 _NUM_PREFIX = re.compile(r"^\d+(?:\.\d+)*\.?\s+")
 
 
 def _css() -> str:
     return _CSS_PATH.read_text(encoding="utf-8") if _CSS_PATH.exists() else ""
+
+
+def chrome_head(context_name: str) -> str:
+    """상단 메뉴와 덱 목록 하단 버튼에 넣을 <style>. 다른 화면이면 빈 문자열."""
+    if context_name not in _CHROME_CONTEXTS:
+        return ""
+    return f"<style>{_CHROME_PATH.read_text(encoding='utf-8')}</style>"
 
 
 def _label(name: str) -> str:
@@ -89,18 +98,37 @@ def _tile(n, color: int, parent: str | None, current_id: int, hidden: set[int]) 
     )
 
 
-def render_tree(root, current_id: int, hidden_ids: set[int] | None = None) -> str:
-    hidden = set(hidden_ids or ())
-    entries: list[tuple[object, str | None]] = []
+def _entries(root, hidden: set[int]) -> list[tuple[object, str | None]]:
+    """타일이 될 덱과 그 소속 최상위 덱 이름."""
+    out: list[tuple[object, str | None]] = []
     for top in root.children:
         if top.deck_id in hidden:
             continue
         kids = [c for c in top.children if c.deck_id not in hidden]
         if kids:
-            entries.extend((k, top.name) for k in kids)
+            out.extend((k, top.name) for k in kids)
         else:
-            entries.append((top, None))
+            out.append((top, None))
+    return out
 
+
+def tile_count(root, hidden_ids: set[int] | None = None) -> int:
+    return len(_entries(root, set(hidden_ids or ())))
+
+
+def wrap_stats(stats: str, color: int) -> str:
+    """오늘 공부량과 Review Heatmap(잔디)을 타일과 같은 모양의 패널로 감싼다."""
+    if not stats.strip():
+        return stats
+    return (
+        '<div class="db-root db-stats">'
+        f'<div class="db-panel c{color % PALETTE_SIZE}">{stats}</div></div>'
+    )
+
+
+def render_tree(root, current_id: int, hidden_ids: set[int] | None = None) -> str:
+    hidden = set(hidden_ids or ())
+    entries = _entries(root, hidden)
     tiles = [
         _tile(n, i, parent, current_id, hidden) for i, (n, parent) in enumerate(entries)
     ]
