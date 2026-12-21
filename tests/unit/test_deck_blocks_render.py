@@ -146,25 +146,9 @@ def test_output_is_wrapped_as_a_single_table_row():
     assert html.rstrip().endswith("</td></tr>")
 
 
-def test_stats_panel_keeps_original_html_and_scripts():
-    stats = "<div id='studiedToday'>Studied 3</div><div class=\"rh-container\"><script>run()</script></div>"
-    html = render.wrap_stats(stats, color=4)
-    assert stats in html  # 잔디 애드온의 HTML·스크립트는 고치지 않는다
-    assert 'class="db-panel c4"' in html
-
-
-def test_stats_panel_color_continues_the_tile_palette():
-    root = tree()
-    n = render.tile_count(root)
-    assert n == 5
-    assert f'class="db-panel c{n}"' in render.wrap_stats("x", color=n)
-    assert 'class="db-panel c0"' in render.wrap_stats("x", color=render.PALETTE_SIZE)
+def test_tile_count_matches_rendered_tiles():
+    assert render.tile_count(tree()) == 5
     assert render.tile_count(node(0, "", [node(1, "Default"), node(5, "Solo")]), {1}) == 1
-
-
-def test_empty_stats_do_not_make_an_empty_panel():
-    assert render.wrap_stats("", color=0) == ""
-    assert render.wrap_stats("  \n", color=0) == "  \n"
 
 
 def test_menu_style_applies_only_to_top_menu_and_deck_list_buttons():

@@ -56,39 +56,26 @@ tr:has(> .db-host) td, tr:has(> .db-host):hover td { background: transparent !im
 .db-sub-n { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .db-sub-n:not(:empty) { background: rgba(255,255,255,.25); padding: 1px 8px; border-radius: 999px; }
 
-/* 오늘 공부량 + 잔디(Review Heatmap) 패널. 잔디 색은 패널 색 위의 흰색 농도로 나타낸다. */
+/* 잔디 패널: 덱 타일과 같은 글자·여백·구분선. 칸은 패널 폭에 맞춰 늘고 준다. */
 .db-root.db-stats { margin-top: -32px; }
-.db-panel {
-  container-type: inline-size;
-  padding: 18px 18px 16px; border-radius: 22px;
-  background: var(--t); color: #fff; text-align: center;
-}
-.db-panel #studiedToday { margin: 0; font-size: 15px; font-weight: 600; }
-.db-panel .rh-container { margin-top: 10px; color: #fff; }
-.db-panel .heatmap { display: block; }
-.db-panel #cal-heatmap { display: inline-block; }
-/* 1년치 잔디는 폭이 고정(약 650px)이라 패널 폭에 맞춰 확대·축소한다 */
-@container (min-width: 850px) { .db-panel #cal-heatmap { zoom: 1.28; } }
-@container (max-width: 665px) { .db-panel #cal-heatmap { zoom: .75; } }
-.db-panel .hm-btn { background: rgba(255,255,255,.2) !important; border-radius: 8px; }
-.db-panel .hm-btn:hover { background: rgba(255,255,255,.35) !important; }
-.db-panel .hm-btn img { filter: brightness(0) invert(1); }
+.db-panel { padding: 16px 18px 18px; border-radius: 22px; background: var(--t); color: #fff; }
+.db-panel .db-name { display: block; }
+.db-panel-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.db-panel #studiedToday { margin: 0; }
+.db-stat-row { display: flex; gap: 30px; text-align: right; }
+.db-stat b { display: block; font-size: 22px; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.db-stat span { display: block; font-size: 13px; font-weight: 500; opacity: .85; margin-top: 4px; }
 
-.db-panel .cal-heatmap-container .graph-rect { fill: rgba(255,255,255,.13) !important; rx: 2.5px; }
-.db-panel .cal-heatmap-container .graph-label { fill: rgba(255,255,255,.85) !important; }
-/* 앞으로 복습할 날: 어두운 칸 */
-.db-panel .cal-heatmap-container :is(.q1,.q2,.q3,.q4,.q5,.q6,.q7,.q8,.q9) { fill: rgba(0,0,0,.16) !important; }
-/* 지난 날: 많이 할수록 흰색 */
-.db-panel .cal-heatmap-container :is(.q11,.q12) { fill: rgba(255,255,255,.3) !important; }
-.db-panel .cal-heatmap-container :is(.q13,.q14) { fill: rgba(255,255,255,.45) !important; }
-.db-panel .cal-heatmap-container :is(.q15,.q16) { fill: rgba(255,255,255,.62) !important; }
-.db-panel .cal-heatmap-container :is(.q17,.q18) { fill: rgba(255,255,255,.8) !important; }
-.db-panel .cal-heatmap-container :is(.q19,.q20) { fill: #fff !important; }
-.db-panel .cal-heatmap-container rect.highlight-now,
-.db-panel .cal-heatmap-container rect.highlight { stroke: #fff !important; stroke-width: 1.5px; }
-
-.db-panel .streak { margin-top: 10px; font-size: 13px; }
-.db-panel .streak-info { opacity: .85; }
-.db-panel .sstats { color: #fff !important; font-weight: 700; }
+.db-cal { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.28); }
+.db-months, .db-days { display: grid; grid-template-columns: repeat(53, minmax(0, 1fr)); column-gap: 3px; }
+.db-months { height: 18px; font-size: 11px; font-weight: 500; opacity: .8; }
+.db-months span { white-space: nowrap; width: 0; }
+.db-days { grid-template-rows: repeat(7, auto); grid-auto-flow: column; row-gap: 3px; }
+.db-days i { display: block; aspect-ratio: 1; border-radius: 28%; background: rgba(255,255,255,.12); }
+.db-days i.l1 { background: rgba(255,255,255,.28); }
+.db-days i.l2 { background: rgba(255,255,255,.46); }
+.db-days i.l3 { background: rgba(255,255,255,.7); }
+.db-days i.l4 { background: #fff; }
+.db-days i.today { box-shadow: 0 0 0 1.5px var(--t), 0 0 0 3px #fff; }
 
 @media (max-width: 640px) { .db-grid { grid-template-columns: 1fr; } }

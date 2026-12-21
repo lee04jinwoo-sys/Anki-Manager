@@ -74,7 +74,7 @@ frontend/                 React 19 + Vite + Tailwind
 - 모든 타일을 진한 색으로 칠하고, 남은 카드가 없는 덱은 숫자 대신 `✓ Done`만 표시한다. 마지막으로 연 덱은 따로 표시하지 않는다.
 - Anki 기본 흰 상자(`.fancy table`)는 타일이 든 표에서만 끈다.
 - 이름 앞 번호(`1.1. `)는 화면에서만 뗀다. 색은 덱 순서대로 6색을 돌아가며 쓴다.
-- 오늘 공부량과 Review Heatmap(잔디)은 타일과 같은 모양의 패널에 들어간다. 색은 타일 다음 순서의 색이고, 지난 날은 많이 할수록 흰색, 앞으로 복습할 날은 어두운 칸이다. Review Heatmap 애드온 자체는 고치지 않는다.
+- 타일 아래 Activity 패널은 복습 기록(revlog)을 직접 읽어 그린다. 연속 공부 일수, 최장 기록, 공부한 날 평균, 최근 53주 잔디가 나온다. 칸 색은 공부한 날의 사분위로 나눈 4단계다. Review Heatmap 애드온은 필요 없다.
 - 상단 메뉴(Decks/Add/Browse/Stats/Sync)와 덱 목록 하단 버튼은 `chrome.css`로 알약 버튼이 된다. 상단 메뉴는 다른 화면에서도 같은 모양이다.
 - 덱 끌어서 옮기기와 접기/펼치기는 이 화면에서 쓸 수 없다. 덱을 옮기려면 Browse의 덱 목록을 쓰거나 애드온을 잠시 끈다.
 - 설치: `ln -s "$PWD/anki_addon/deck_blocks" ~/Library/Application\ Support/Anki2/addons21/deck_blocks` 후 Anki 재시작

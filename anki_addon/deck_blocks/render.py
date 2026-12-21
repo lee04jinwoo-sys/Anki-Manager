@@ -116,16 +116,6 @@ def tile_count(root, hidden_ids: set[int] | None = None) -> int:
     return len(_entries(root, set(hidden_ids or ())))
 
 
-def wrap_stats(stats: str, color: int) -> str:
-    """오늘 공부량과 Review Heatmap(잔디)을 타일과 같은 모양의 패널로 감싼다."""
-    if not stats.strip():
-        return stats
-    return (
-        '<div class="db-root db-stats">'
-        f'<div class="db-panel c{color % PALETTE_SIZE}">{stats}</div></div>'
-    )
-
-
 def render_tree(root, current_id: int, hidden_ids: set[int] | None = None) -> str:
     hidden = set(hidden_ids or ())
     entries = _entries(root, hidden)
