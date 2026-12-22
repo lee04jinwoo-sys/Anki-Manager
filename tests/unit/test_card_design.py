@@ -28,7 +28,7 @@ def test_question_tile_uses_the_deck_colour():
 def test_answer_tile_is_navy_in_light_and_night_mode():
     for name, css in cd.build_all().items():
         assert "--a: #2b3a6e" in css, name
-        assert "--a: #232f58" in css, name
+        assert "--a: #34488f" in css, name  # 다크 모드: 검은 배경에서도 색이 바뀐 게 보이게
 
 
 def test_reveal_effect_is_circle_tile_and_answer_rising_in_500ms():
@@ -70,3 +70,11 @@ def test_grammar_correct_option_matches_the_colour_as_the_browser_writes_it():
 
 def test_basic_topic_chip_is_hidden_when_the_card_has_no_topic():
     assert ".topic:empty { display: none; }" in cd.build("Basic")
+
+
+def test_linked_words_are_marked_by_colour_not_underline():
+    # 문장에 연결 단어가 여럿이면 밑줄이 문장을 산만하게 만든다. 타일 안에서만 옅은 점선으로 표시
+    for name in ["English Sentence", "English Grammar", "Chinese Sentence"]:
+        css = cd.build(name)
+        assert "text-decoration: none !important" in css, name
+        assert "text-decoration: underline dotted rgba(255,255,255,.45) !important" in css, name

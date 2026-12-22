@@ -19,11 +19,11 @@ DECKS = {
     "en": {"q": "#4c7ef3", "qh": "#3566dd", "nq": "#3f6bd4", "nqh": "#8fb0ff"},
     "zh": {"q": "#ef6f5e", "qh": "#d4503f", "nq": "#cf5a4a", "nqh": "#ff9d90"},
 }
-ANSWER = {"a": "#2b3a6e", "ah": "#3d55b0", "na": "#232f58", "nah": "#a8b6ff"}  # 남색
+ANSWER = {"a": "#2b3a6e", "ah": "#3d55b0", "na": "#34488f", "nah": "#a8b6ff"}  # 남색
 
-LINKED = """.card .linked-word { color: var(--hi) !important; text-decoration-color: var(--hi) !important; }
-.card.nightMode .linked-word.linked-word, .card.night_mode .linked-word.linked-word { color: var(--hi) !important; text-decoration-color: var(--hi) !important; }
-.card .title:first-of-type .linked-word.linked-word.linked-word { color: #fff !important; text-decoration-color: rgba(255,255,255,.55) !important; }"""
+LINKED = """.card .linked-word { color: var(--hi) !important; text-decoration: none !important; }
+.card.nightMode .linked-word.linked-word, .card.night_mode .linked-word.linked-word { color: var(--hi) !important; text-decoration: none !important; }
+.card .title:first-of-type .linked-word.linked-word.linked-word { color: #fff !important; text-decoration: underline dotted rgba(255,255,255,.45) !important; text-underline-offset: 5px; }"""
 
 ZH = """.zh-text, .zh-sentence, [lang="zh-Hans"] { font-family: "LXGW WenKai GB", "PingFang SC", "Hiragino Sans GB", sans-serif; font-weight: 600; letter-spacing: 0; }
 .pinyin, .pinyin-sub { font-family: -apple-system, "Segoe UI", sans-serif; }"""
