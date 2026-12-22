@@ -15,8 +15,9 @@
 .card.nightMode, .card.night_mode {
   --bg: #15171c; --ink: #f2f4f8; --sub: #b3bac8; --mute: #7c8494;
   --panel: #1d2027; --line: #2b2f38;
+  background-color: var(--bg); /* Anki's body.nightMode { background-color: var(--canvas) } outranks .card */
 }
-/* answer side: the tile and highlights go green */
+/* answer side: the tile and highlights take the answer colour */
 .card:has(hr), .card:has(#options-back) { --tile: var(--a); --hi: var(--ah); }
 .card:hover { transform: none; box-shadow: none; }
 .card.anim-ready, .card.anim-ready hr ~ * { animation: none !important; }

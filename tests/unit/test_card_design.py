@@ -78,3 +78,11 @@ def test_linked_words_are_marked_by_colour_not_underline():
         css = cd.build(name)
         assert "text-decoration: none !important" in css, name
         assert "text-decoration: underline dotted rgba(255,255,255,.45) !important" in css, name
+
+
+def test_night_background_beats_ankis_own_body_rule():
+    # Anki 데스크톱 reviewer.css의 body.nightMode { background-color: var(--canvas) }(0,1,1)가
+    # .card { background }(0,1,0)를 이긴다. 다크 모드 규칙에서 배경을 다시 지정해야 카드 배경이 나온다
+    for name, css in cd.build_all().items():
+        night = css[css.index(".card.nightMode, .card.night_mode {"):]
+        assert "background-color: var(--bg);" in night[: night.index("}")], name
