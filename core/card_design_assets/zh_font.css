@@ -1,0 +1,28 @@
+@font-face {
+  font-family: "LXGW WenKai GB";
+  src: local("LXGW WenKai GB"), local("霞鹜文楷 GB"), url("_LXGWWenKaiGB-Regular.ttf");
+  font-weight: 400;
+  font-style: normal;
+  unicode-range: U+4E00-9FFF, U+3400-4DBF, U+20000-2A6DF, U+F900-FAFF, U+2E80-2EFF, U+3000-303F, U+FF00-FFEF;
+}
+@font-face {
+  font-family: "LXGW WenKai GB";
+  src: local("LXGW WenKai GB Medium"), local("霞鹜文楷 GB Medium"), url("_LXGWWenKaiGB-Medium.ttf");
+  font-weight: 500;
+  font-style: normal;
+  unicode-range: U+4E00-9FFF, U+3400-4DBF, U+20000-2A6DF, U+F900-FAFF, U+2E80-2EFF, U+3000-303F, U+FF00-FFEF;
+}
+@font-face {
+  font-family: "LXGW WenKai GB";
+  src: local("LXGW WenKai GB Medium"), local("霞鹜文楷 GB Medium"), local("LXGW WenKai GB Bold"), url("_LXGWWenKaiGB-Medium.ttf");
+  font-weight: 600;
+  font-style: normal;
+  unicode-range: U+4E00-9FFF, U+3400-4DBF, U+20000-2A6DF, U+F900-FAFF, U+2E80-2EFF, U+3000-303F, U+FF00-FFEF;
+}
+@font-face {
+  font-family: "LXGW WenKai GB";
+  src: local("LXGW WenKai GB Medium"), local("霞鹜文楷 GB Medium"), local("LXGW WenKai GB Bold"), url("_LXGWWenKaiGB-Medium.ttf");
+  font-weight: 700;
+  font-style: normal;
+  unicode-range: U+4E00-9FFF, U+3400-4DBF, U+20000-2A6DF, U+F900-FAFF, U+2E80-2EFF, U+3000-303F, U+FF00-FFEF;
+}

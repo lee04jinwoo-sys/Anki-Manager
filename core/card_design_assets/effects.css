@@ -1,0 +1,16 @@
+/* ===== Reveal: navy spreads from the bottom centre of the tile, then the answer rises.
+   Keyframes run when the answer side is drawn, so this works whether the app redraws the page or not. ===== */
+.card { --dur: 500ms; }
+.card:is(:has(hr), :has(#options-back)) .tile { background: var(--q); isolation: isolate; overflow: hidden; }
+.card:is(:has(hr), :has(#options-back)) .tile::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--a);
+  animation: fxCircle var(--dur) cubic-bezier(.35,.7,.2,1) both;
+}
+@keyframes fxCircle { from { clip-path: circle(0% at 50% 100%); } to { clip-path: circle(150% at 50% 100%); } }
+/* !important: the templates' old ".card.anim-ready hr ~ * { animation: none !important }" must not cancel this */
+.card:is(:has(hr), :has(#options-back)) :is(.ans, .sub, .options-container, .photo, .pinyin) {
+  animation: fxUp var(--dur) cubic-bezier(.3,.7,.2,1) both !important;
+}
+@keyframes fxUp { from { opacity: 0; transform: translateY(16px); } }
+/* part of speech is a hint: show it only once the answer is out */
+.card:not(:has(hr)) .pos { display: none; }

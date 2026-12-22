@@ -1,0 +1,71 @@
+/* ===== Deck Blocks card design: the question sits on a tile in its deck's colour; showing the answer
+   turns the tile navy. The tile, ans and sub class names below are placeholders core/card_design.py swaps for each card type. ===== */
+.card {
+  --bg: #f3f4f7; --ink: #1c2333; --sub: #4f586c; --mute: #8a92a3;
+  --panel: #ffffff; --line: #e4e7ee;
+  --tile: var(--q); --hi: var(--qh);
+  --pad: max(16px, calc((100vw - 680px) / 2));
+  box-sizing: border-box; min-height: 100vh; margin: 0; width: auto; border: 0; border-radius: 0; box-shadow: none;
+  padding: 16px var(--pad) 32px; position: relative;
+  background: var(--bg); color: var(--ink); text-align: left;
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
+  font-size: 20px; font-weight: 400; line-height: 1.55; -webkit-text-size-adjust: 100%;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+.card.nightMode, .card.night_mode {
+  --bg: #15171c; --ink: #f2f4f8; --sub: #b3bac8; --mute: #7c8494;
+  --panel: #1d2027; --line: #2b2f38;
+}
+/* answer side: the tile and highlights go green */
+.card:has(hr), .card:has(#options-back) { --tile: var(--a); --hi: var(--ah); }
+.card:hover { transform: none; box-shadow: none; }
+.card.anim-ready, .card.anim-ready hr ~ * { animation: none !important; }
+.card hr { display: none; }
+.deck { display: none; }
+
+/* the tile */
+.tile {
+  display: table-cell; vertical-align: bottom; width: 100vw; height: 40vh;
+  position: relative; box-sizing: border-box; margin: 0;
+  padding: 68px 24px 26px; border-radius: 26px;
+  background: var(--tile); color: #fff;
+  font-size: 32px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em;
+}
+.tile .replay-button svg circle { fill: rgba(255, 255, 255, .25); }
+.tile .replay-button svg path { fill: #fff; }
+
+/* chips (part of speech, frequency, topic) sit on the tile's top-left corner */
+.tile > span[style*="inline-flex"] { position: absolute; top: 22px; left: 22px; margin: 0 !important; display: flex !important; gap: 6px !important; }
+.pos, .tier-badge, .chip {
+  display: inline-block; margin: 0; padding: 6px 11px; border: 0; border-radius: 99px; box-shadow: none;
+  background: rgba(255, 255, 255, .22) !important; color: #fff !important;
+  font-size: 13px; font-weight: 700; line-height: 1; letter-spacing: 0; vertical-align: middle;
+}
+
+/* the answer heading under the tile */
+.ans { margin: 0; padding: 26px 24px 2px; font-size: 36px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; color: var(--ink); }
+.sub { margin: 0; padding: 10px 24px 0; font-size: 20px; line-height: 1.6; color: var(--sub); background: none; border: 0; box-shadow: none; border-radius: 0; text-align: left; }
+
+/* blanks and highlights */
+.cloze-blank { color: var(--hi); font-weight: 700; letter-spacing: .1em; }
+.example-highlight { color: var(--hi); font-weight: 700; text-decoration: none; }
+.tile .cloze-blank, .tile .example-highlight { color: #fff; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px; text-decoration-color: rgba(255, 255, 255, .55); }
+
+/* sound */
+.replay-button { display: inline-flex; vertical-align: middle; margin-left: 4px; text-decoration: none; }
+.replay-button svg { width: 34px; height: 34px; }
+.replay-button svg circle { fill: var(--tile); }
+.replay-button svg path { fill: #fff; }
+
+/* pictures */
+.photo:empty { display: none; }
+.photo { padding: 16px 0 0; }
+.photo img { display: block; max-width: 100%; border-radius: 18px; }
+
+@media (min-width: 700px) {
+  .card { padding-top: 32px; }
+  .tile { padding: 80px 36px 36px; border-radius: 32px; font-size: 42px; }
+  .tile > span[style*="inline-flex"] { top: 32px; left: 34px; }
+  .ans { padding: 34px 36px 4px; font-size: 48px; }
+  .sub { padding: 12px 36px 0; font-size: 24px; }
+}
