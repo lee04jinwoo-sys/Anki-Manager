@@ -91,6 +91,40 @@ def test_tiles_get_cycling_colors_in_order():
     assert colors[render.PALETTE_SIZE] == "c0"  # 팔레트 끝나면 처음 색으로
 
 
+def tile_colors(html):
+    return dict(re.findall(r'<div class="db-tile (c\d)[^>]*>.*?<span class="db-name">([^<]+)</span>', html))
+
+
+def test_named_decks_keep_their_color_when_order_changes():
+    names = {"Chinese": "coral", "English": "blue"}
+    a = tile_colors(render.render_tree(tree(), current_id=0, colors=names))
+    t = tree()
+    t.children[0].children.reverse()  # Chinese 먼저
+    b = tile_colors(render.render_tree(t, current_id=0, colors=names))
+    assert {v: k for k, v in a.items()}["English"] == "c0"
+    assert {v: k for k, v in a.items()}["Chinese"] == "c1"
+    assert {v: k for k, v in b.items()}["English"] == "c0"
+    assert {v: k for k, v in b.items()}["Chinese"] == "c1"
+
+
+def test_unnamed_decks_take_colors_no_named_deck_uses():
+    html = render.render_tree(tree(), current_id=0, colors={"English": "coral"})
+    by_name = {v: k for k, v in tile_colors(html).items()}
+    assert by_name["English"] == "c1"
+    assert [by_name[n] for n in ("Chinese", "Chess", "Hanja", "Japanese")] == ["c0", "c2", "c3", "c4"]
+
+
+def test_unknown_color_name_is_ignored():
+    html = render.render_tree(tree(), current_id=0, colors={"English": "nope"})
+    assert {v: k for k, v in tile_colors(html).items()}["English"] == "c0"
+
+
+def test_heatmap_color_is_one_no_tile_uses():
+    names = {"English": "blue", "Chinese": "coral", "Chess": "green", "Hanja": "orange", "Japanese": "teal"}
+    assert render.free_color(tree(), colors=names) == 4  # purple
+    assert render.free_color(tree()) == 5  # 순서대로면 타일 5개가 c0~c4
+
+
 def test_finished_tile_is_marked_done():
     html = render.render_tree(tree(), current_id=0)
     assert re.search(r'<div class="db-tile c\d done" data-did="12"', html)

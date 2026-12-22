@@ -8,7 +8,7 @@ from datetime import date
 from aqt import gui_hooks, mw
 
 from .activity import render_activity
-from .render import chrome_head, render_tree, tile_count
+from .render import chrome_head, free_color, render_tree
 
 
 def _hidden_ids() -> set[int]:
@@ -32,18 +32,28 @@ def _review_counts() -> tuple[dict[int, int], date]:
     return {d: n for d, n in rows}, date.fromtimestamp(cutoff - 86400)
 
 
+def _tile_colors() -> dict[str, str]:
+    # 애드온 설정(config.json)의 "tile_colors": 덱 이름 → 색 이름
+    try:
+        return dict((mw.addonManager.getConfig(__name__) or {}).get("tile_colors") or {})
+    except Exception:
+        return {}
+
+
 def _on_render(deck_browser, content) -> None:
     try:
         tree = mw.col.sched.deck_due_tree()
         hidden = _hidden_ids()
+        colors = _tile_colors()
         new_tree = render_tree(
             tree,
             current_id=mw.col.decks.get_current_id(),
             hidden_ids=hidden,
+            colors=colors,
         )
         counts, today = _review_counts()
         new_stats = render_activity(
-            counts, today, color=tile_count(tree, hidden), stats=content.stats
+            counts, today, color=free_color(tree, hidden, colors), stats=content.stats
         )
         content.tree, content.stats = new_tree, new_stats
     except Exception as e:  # 기본 화면으로 둔다

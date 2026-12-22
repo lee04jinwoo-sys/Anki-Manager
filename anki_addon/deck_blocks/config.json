@@ -1,0 +1,8 @@
+{
+  "tile_colors": {
+    "English": "blue",
+    "Chinese": "coral",
+    "Chess": "green",
+    "Others": "orange"
+  }
+}
