@@ -15,6 +15,7 @@ TARGET_MODELS = [
     "Chinese Vocabulary",
     "Chinese Sentence",
     "Knowledge Q&A",
+    "Basic",
 ]
 
 
